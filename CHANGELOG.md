@@ -4,9 +4,9 @@ All notable changes to **ArchivSector-OD** will be documented in this file. This
 
 ---
 
-## v4.0.0-beta6 - in progress
+## v4.0.0-beta6 - 2026-12-04 (pre-release)
 
-The sixth test version of v4.0, being worked on. Everything below is new since Beta 5. This one is mostly about **artwork** (album covers, a second source for game covers, and the right poster for every disc), **DVD Decrypted ISO**, **TargetFill Build & Burn**, **SRT subtitles** and **new drive bay layouts**.
+The sixth test version of v4.0, and the last one with new features: from here to v4.0 (planned for December 18) only fixes go in. Everything below is new since Beta 5. This one is mostly about **artwork** (album covers, a second source for game covers, and the right poster for every disc), **DVD Decrypted ISO**, **TargetFill Build & Burn**, **SRT subtitles** and **new drive bay layouts**.
 
 ### ✨ Added
 * **🔓 DVD Decrypted ISO (via MakeMKV):** the DVD menu's MakeMKV button now makes a single decrypted `.iso` straight away (MakeMKV writes the finished DVD image itself), with a progress bar. The raw sector dump (Redumper) is still there for an exact copy.

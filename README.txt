@@ -53,7 +53,15 @@ following Friday when that's a holiday).
   own copy of Subtitle Edit 4.0.x (free, set it in Settings → 🛠
   Programs; version 5 can't do it on its own, only ✍ Exact).
   ✍ Exact opens the MKV in Subtitle Edit for its letter-by-letter OCR.
-  The MKV keeps its own subtitles.
+  A choice under the button says what the MKV keeps afterwards: Both
+  (the SRT tracks added beside the original subtitles, the default),
+  SRT only (the originals replaced by the SRT) or Original only. The
+  card shows the subtitles read so far and about how long is left.
+• Movie-Only MKVs and movie ISOs are named after the film the card shows
+  ("Escape Plan - The Extractors (2019).mkv") instead of the disc's
+  label, and the title picker names every title ("Title 1 · likely the
+  film").
+• The version number is on the status bar at the bottom of the window.
 • 🎵 Album covers for music CDs, found on iTunes from the CD-Text.
 • 🎮 SteamGridDB for game covers, as well as RAWG (free key in
   Settings → 🌐 Online lookups; choose which one is tried first).
@@ -93,7 +101,9 @@ following Friday when that's a holiday).
   showed as "BD-128 Quad Layer" and its backup went into a BD-128
   folder; "Backup complete" named the deleted working folder instead of
   the ISO; a decrypted backup was reported as "No Redump match" (Redump
-  doesn't list decrypted backups, so it now says N/A).
+  doesn't list decrypted backups, so it now says N/A); dragging ISOs
+  from Explorer onto the burn queue did nothing (since Beta 5); odd
+  characters in MakeMKV's track names ("CCâ†'Text").
 
 ⚠ Known issues: SRT subtitles are read by OCR, which can misread a letter
   now and then: check them, or use ✍ Exact. If Subtitle Edit has never
