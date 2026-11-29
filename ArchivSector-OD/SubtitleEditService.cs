@@ -292,6 +292,18 @@ namespace ArchivSector_OD
             var temp = Path.Combine(dir, Path.GetFileNameWithoutExtension(mkvPath) + ".__with_srt__.mkv");
             var args = new List<string> { "-o", temp };
             var drop = removeOriginals ? srts.Select(s => s.SourceId).Where(id => id >= 0).Distinct().ToList() : new List<int>();
+            // Beta 6: an SRT track this app added on an earlier run (named "… (SRT)")
+            // with the same language and forced flag as a new one is replaced by
+            // the new one, so running Make SRT again never leaves two copies.
+            var oldSrts = (ListSubtitleTracks(mkvmergePath, mkvPath) ?? new List<SubTrack>())
+                .Where(t => t.IsText && t.Name.TrimEnd().EndsWith("(SRT)", StringComparison.OrdinalIgnoreCase)
+                            && srts.Any(s => string.Equals(string.IsNullOrWhiteSpace(s.Language) ? "und" : s.Language,
+                                                           string.IsNullOrWhiteSpace(t.Language) ? "und" : t.Language,
+                                                           StringComparison.OrdinalIgnoreCase) && s.Forced == t.Forced))
+                .Select(t => t.Id).ToList();
+            int pictureDropped = drop.Count;
+            drop = drop.Concat(oldSrts).Distinct().ToList();
+            if (oldSrts.Count > 0) log?.Invoke($"SRT: replacing {oldSrts.Count} SRT track(s) added on an earlier run");
             if (drop.Count > 0) args.AddRange(new[] { "--subtitle-tracks", "!" + string.Join(",", drop) });
             args.Add(mkvPath);
             foreach (var s in srts)
@@ -318,8 +330,8 @@ namespace ArchivSector_OD
             {
                 return $"the new MKV was made but couldn't replace the old one ({ex.Message}); it's at {temp}";
             }
-            log?.Invoke(drop.Count > 0
-                ? $"SRT: replaced {drop.Count} picture subtitle track(s) in {Path.GetFileName(mkvPath)} with {srts.Count} SRT track(s)"
+            log?.Invoke(pictureDropped > 0
+                ? $"SRT: replaced {pictureDropped} picture subtitle track(s) in {Path.GetFileName(mkvPath)} with {srts.Count} SRT track(s)"
                 : $"SRT: added {srts.Count} SRT track(s) into {Path.GetFileName(mkvPath)} (the original subtitles are kept)");
             return null;
         }

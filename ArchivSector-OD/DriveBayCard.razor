@@ -1,4 +1,4 @@
-﻿@* One drive bay card. Blu-ray/4K and DVD Movie Disc both open a
+@* One drive bay card. Blu-ray/4K and DVD Movie Disc both open a
    mode-choice popup; Movie-Only MKV is disc-agnostic; DVD's popup has
    three real options (MakeMKV backup, Redumper raw ISO, Movie-Only).
    Every mode button is gated by the real detected disc Category. A
@@ -895,8 +895,12 @@
             progressPercent = (int)Math.Round(Math.Min(f, 1) * 100);
             left = Dur(TimeSpan.FromSeconds(elapsed.TotalSeconds / f - elapsed.TotalSeconds));
         }
-        else if (t.NeedsOcr && t.Subtitles > 0 && srtSecondsPerSubtitle is double rate)
+        else if (t.NeedsOcr && t.Subtitles > 0)
         {
+            // Subtitle Edit 4 prints no progress, so this is an estimate: the speed
+            // of the tracks finished this session, or about 0.2 s a subtitle (a
+            // 918-subtitle DVD track took about 2 min 50 s in testing) until one has.
+            double rate = srtSecondsPerSubtitle ?? 0.2;
             var total = rate * t.Subtitles;
             var remaining = total - elapsed.TotalSeconds;
             progressPercent = (int)Math.Round(Math.Clamp(elapsed.TotalSeconds / total, 0, 0.97) * 100);
