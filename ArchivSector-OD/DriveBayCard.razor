@@ -650,7 +650,7 @@
     {
         <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px;">
             <button class="bay-btn tray-btn" style="width: auto; flex: 1;" @onclick="MakeSrtSubtitles"
-                    title="@(string.Join(", ", movieOnlyMkvs.Select(Path.GetFileName))): reads the MKV's subtitles (pictures on DVD and Blu-ray) with Subtitle Edit's OCR and saves each one as an .srt next to the MKV. The MKV isn't changed.">
+                    title="@(string.Join(", ", movieOnlyMkvs.Select(Path.GetFileName))): reads the MKV's subtitles (pictures on DVD and Blu-ray) with Subtitle Edit's OCR and saves each one as an .srt next to the MKV, then puts them in the MKV as chosen below.">
                 📝 Make SRT subtitles
             </button>
             @if (movieOnlyMkvs.Count == 1)
@@ -661,6 +661,22 @@
                 </button>
             }
         </div>
+        @* Beta 6: what the MKV keeps afterwards, remembered in the settings. *@
+        <div style="display: flex; gap: 6px; align-items: center; margin-top: 4px; font-size: 12px; color: var(--text-secondary);">
+            <span>Subtitles in the MKV afterwards:</span>
+            <select value="@srtInMkv" @onchange="OnSrtInMkvChanged" disabled="@isRunning" style="font-size: 12px; flex: 1;"
+                    title="The .srt files are always saved next to the MKV as well.">
+                <option value="both">Both: SRT + the original (recommended)</option>
+                <option value="srt">SRT only (originals removed)</option>
+                <option value="original">Original only (SRT files beside it)</option>
+            </select>
+        </div>
+        @if (srtInMkv == "srt")
+        {
+            <p class="bay-subtitle" style="margin-top: 2px; font-size: 11.5px; color: var(--amber);">
+                ⚠ The original subtitles are the exact copy from the disc. OCR can misread a letter, and once they're removed that can only be undone by ripping the disc again.
+            </p>
+        }
     }
     @if (srtMessage is not null && !isRunning)
     {
@@ -830,6 +846,68 @@
     private string? srtMessage;
     private string srtColour = "var(--text-secondary)";
     private string srtProgressText = "";
+    // Beta 6: live progress while Subtitle Edit reads a track, so a long OCR
+    // doesn't look frozen: the track, how many subtitles it holds, the time so
+    // far, and the time left (from Subtitle Edit's own count when it prints
+    // one, otherwise from how long the tracks before it took).
+    private string srtWhich = "";
+    private SubtitleEditService.TrackStart? srtTrack;
+    private DateTime srtTrackStarted;
+    private double? srtFraction;
+    private bool srtTicking;
+    private static double? srtSecondsPerSubtitle;   // learned this session, from finished tracks
+    private string srtInMkv = NormalizeSrtChoice(ConfigService.Load().SrtInMkv);
+
+    private static string NormalizeSrtChoice(string? v) => v is "srt" or "original" ? v : "both";
+
+    private void OnSrtInMkvChanged(ChangeEventArgs e)
+    {
+        srtInMkv = NormalizeSrtChoice(e.Value?.ToString());
+        try
+        {
+            var c = ConfigService.Load();
+            c.SrtInMkv = srtInMkv;
+            ConfigService.Save(c);
+        }
+        catch { /* the choice still applies to this run */ }
+    }
+
+    private void SrtTrackFinished()
+    {
+        if (srtTrack is not { NeedsOcr: true, Subtitles: > 0 } t) return;
+        var secs = (DateTime.Now - srtTrackStarted).TotalSeconds;
+        if (secs < 5) return;
+        double rate = secs / t.Subtitles;
+        srtSecondsPerSubtitle = srtSecondsPerSubtitle is double old ? (old + rate) / 2 : rate;
+    }
+
+    private void UpdateSrtText()
+    {
+        if (srtTrack is not { } t) return;
+        var elapsed = DateTime.Now - srtTrackStarted;
+        var parts = new List<string> { $"track {t.Index} of {t.Count} ({t.Label})" };
+        if (t.Subtitles > 0) parts.Add($"{t.Subtitles:N0} subtitles");
+        string? left = null;
+        if (srtFraction is double f && f > 0.01)
+        {
+            if (t.Subtitles > 0) parts.Add($"{(int)Math.Round(f * t.Subtitles):N0} read ({f:P0})");
+            else parts.Add($"{f:P0}");
+            progressPercent = (int)Math.Round(Math.Min(f, 1) * 100);
+            left = Dur(TimeSpan.FromSeconds(elapsed.TotalSeconds / f - elapsed.TotalSeconds));
+        }
+        else if (t.NeedsOcr && t.Subtitles > 0 && srtSecondsPerSubtitle is double rate)
+        {
+            var total = rate * t.Subtitles;
+            var remaining = total - elapsed.TotalSeconds;
+            progressPercent = (int)Math.Round(Math.Clamp(elapsed.TotalSeconds / total, 0, 0.97) * 100);
+            left = remaining > 20 ? Dur(TimeSpan.FromSeconds(remaining)) : "nearly done";
+        }
+        else progressPercent = null;
+        parts.Add($"{(int)elapsed.TotalMinutes}:{elapsed.Seconds:D2} so far");
+        if (left is not null) parts.Add(left == "nearly done" ? left : $"about {left} left");
+        else if (t.NeedsOcr) parts.Add("OCR can take a few minutes per track");
+        srtProgressText = srtWhich + string.Join(" · ", parts);
+    }
     private Func<Task>? lastAction = null;
     private string? lastOutputFolder = null;
     private string? trimMessage = null;
@@ -2079,18 +2157,37 @@
 
         var made = new List<string>();
         var problems = new List<string>();
+        int addedInto = 0;
+        srtTrack = null; srtFraction = null; srtTicking = true;
+        _ = Task.Run(async () =>
+        {
+            while (srtTicking && !bayDisposed)
+            {
+                await Task.Delay(1000);
+                if (srtTicking) await InvokeAsync(() => { UpdateSrtText(); StateHasChanged(); });
+            }
+        });
         for (int i = 0; i < mkvs.Count && !wasCancelled; i++)
         {
             var mkv = mkvs[i];
             string which = mkvs.Count > 1 ? $"{Path.GetFileName(mkv)}: " : "";
+            srtWhich = which;
             SubtitleEditService.Outcome outcome;
             try
             {
                 outcome = await Task.Run(() => SubtitleEditService.MakeSrts(seExe, mkvmergeExe, mkvextractExe, mkv,
                     () => wasCancelled,
                     p => currentProcess = p,
-                    line => InvokeAsync(() => { srtProgressText = which + line + " (OCR can take a few minutes per track)"; StateHasChanged(); }),
-                    line => InvokeAsync(() => AddLog(line))));
+                    line => InvokeAsync(() => { if (srtTrack is null) { srtProgressText = which + line; StateHasChanged(); } }),
+                    line => InvokeAsync(() => AddLog(line)),
+                    start => InvokeAsync(() =>
+                    {
+                        SrtTrackFinished();
+                        srtTrack = start; srtTrackStarted = DateTime.Now; srtFraction = null;
+                        UpdateSrtText(); StateHasChanged();
+                    }),
+                    f => InvokeAsync(() => { srtFraction = f; UpdateSrtText(); StateHasChanged(); })));
+                await InvokeAsync(() => { SrtTrackFinished(); srtTrack = null; });
             }
             catch (Exception ex)
             {
@@ -2100,8 +2197,30 @@
             made.AddRange(outcome.Made);
             problems.AddRange(outcome.Problems.Select(pr => which + pr));
             if (outcome.Cancelled) wasCancelled = true;
+
+            // Beta 6: put the new SRT tracks into the MKV too, keeping its
+            // original subtitles (the .srt files stay next to it as well).
+            if (!wasCancelled && outcome.MadeTracks.Count > 0 && srtInMkv != "original")
+            {
+                srtTrack = null;
+                progressPercent = null;
+                await InvokeAsync(() => { srtProgressText = which + (srtInMkv == "srt" ? "Replacing the MKV's picture subtitles with the SRT ones…" : "Adding the SRT subtitles into the MKV…"); StateHasChanged(); });
+                string? why;
+                try
+                {
+                    bool removeOriginals = srtInMkv == "srt";
+                    why = await Task.Run(() => SubtitleEditService.AddSrtsToMkv(mkvmergeExe, mkv, outcome.MadeTracks,
+                        p => currentProcess = p, line => InvokeAsync(() => AddLog(line)), removeOriginals));
+                }
+                catch (Exception ex) { why = ex.Message; }
+                if (why is null) addedInto++;
+                else problems.Add(which + "the SRTs couldn't be added into the MKV: " + why);
+            }
         }
 
+        srtTicking = false;
+        srtTrack = null;
+        progressPercent = null;
         isRunning = false;
         runningKind = "makemkv";
         currentProcess = null;
@@ -2114,7 +2233,10 @@
         }
         else if (made.Count > 0)
         {
-            srtMessage = $"📝 {made.Count} .srt file(s) saved next to the MKV ({string.Join(", ", made.Select(Path.GetFileName))}). " +
+            srtMessage = $"📝 {made.Count} .srt file(s) saved next to the MKV ({string.Join(", ", made.Select(Path.GetFileName))})" +
+                         (addedInto == 0 ? ". "
+                          : srtInMkv == "srt" ? ", and the MKV's picture subtitles were replaced with them. "
+                          : ", and added into the MKV as subtitle tracks (its original subtitles are kept). ") +
                          "OCR can misread a letter now and then: give them a quick look, or use ✍ Exact for a perfect copy." +
                          (problems.Count > 0 ? $" {problems.Count} track(s) didn't convert (see the log)." : "");
             srtColour = problems.Count > 0 ? "var(--amber)" : "var(--success)";
