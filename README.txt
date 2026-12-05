@@ -55,8 +55,8 @@ following Friday when that's a holiday).
   ✍ Exact opens the MKV in Subtitle Edit for its letter-by-letter OCR.
   A choice under the button says what the MKV keeps afterwards: Both
   (the SRT tracks added beside the original subtitles, the default),
-  SRT only (the originals replaced by the SRT) or Original only. The
-  card shows the subtitles read so far and about how long is left.
+  SRT only (the originals replaced by the SRT) or Original only. Untick
+  "Also keep the .srt files" to keep only the MKV. The card shows the subtitles read so far and about how long is left.
 • Movie-Only MKVs and movie ISOs are named after the film the card shows
   ("Escape Plan - The Extractors (2019).mkv") instead of the disc's
   label, and the title picker names every title ("Title 1 · likely the
