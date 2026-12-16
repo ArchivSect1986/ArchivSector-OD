@@ -20,7 +20,10 @@ All notable changes to **ArchivSector-OD** will be documented in this file. This
 * **Now built on .NET 10** (supported until November 2028), still with nothing to install. *(Beta 5)*
 
 ### 🔧 Changed since Beta 6
-* **The version number** is 4.0.0, and the app's update check now offers it to everyone on v2.3 or later, betas included. Nothing else changed: no problems were reported in Beta 6.
+* **The version number** is 4.0.0, and the app's update check now offers it to everyone on v2.3 or later, betas included. No problems were reported in Beta 6.
+
+### 🐛 Fixed since Beta 6
+* **A white flash when a separate window opened** (Settings, History, ISO Verifier, the Live log pop-out and the pickers): Windows painted the new window white for a moment before its theme was drawn. Each window now stays hidden until its first picture is ready, as the main window has since Beta 5.
 
 ### ⚠ Known issues
 * **DVD-R DL** isn't written by the own writer yet: ImgBurn or Windows takes over for it. DVD+R DL is written by the own writer.

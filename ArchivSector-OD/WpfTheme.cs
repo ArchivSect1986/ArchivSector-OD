@@ -44,6 +44,7 @@ namespace ArchivSector_OD
         /// </summary>
         public static string ApplyColours(Window w)
         {
+            HideUntilDrawn(w);
             string id = CurrentId();
             var vars = ReadVars(id);
             foreach (var (key, css, fallback) in Colours)
@@ -78,6 +79,47 @@ namespace ArchivSector_OD
                 catch { /* the window keeps the plain Windows look */ }
             }
             return ApplyColours(w);
+        }
+
+        // v4.0: no white flash when a window opens. Windows paints a new
+        // window plain white for a moment before WPF draws it in the theme's
+        // colours, so the window is kept hidden (cloaked) until its first
+        // picture is ready, the way the main window has been since Beta 5.
+        // A 3-second timer shows it anyway, so it can never stay hidden.
+        // Done once per window, before it's first shown.
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Window, object> hiddenUntilDrawn = new();
+
+        private static void HideUntilDrawn(Window w)
+        {
+            try
+            {
+                if (w.IsLoaded || hiddenUntilDrawn.TryGetValue(w, out _)) return;
+                hiddenUntilDrawn.Add(w, new object());
+                w.SourceInitialized += (_, _) =>
+                {
+                    IntPtr hwnd;
+                    try { hwnd = new System.Windows.Interop.WindowInteropHelper(w).Handle; }
+                    catch { return; }
+                    if (hwnd == IntPtr.Zero || !SetCloak(hwnd, true)) return;
+                    bool shown = false;
+                    void Uncloak() { if (shown) return; shown = true; SetCloak(hwnd, false); }
+                    w.ContentRendered += (_, _) => Uncloak();
+                    var latest = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+                    latest.Tick += (_, _) => { latest.Stop(); Uncloak(); };
+                    latest.Start();
+                };
+            }
+            catch { /* the window opens as before */ }
+        }
+
+        [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+        private const int DWMWA_CLOAK = 13;
+
+        private static bool SetCloak(IntPtr hwnd, bool on)
+        {
+            try { int v = on ? 1 : 0; return DwmSetWindowAttribute(hwnd, DWMWA_CLOAK, ref v, sizeof(int)) == 0; }
+            catch { return false; }
         }
 
         /// <summary>
