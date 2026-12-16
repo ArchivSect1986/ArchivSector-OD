@@ -1,11 +1,11 @@
-﻿🌟 [BETA] ArchivSector-OD v4.0 Beta 6 | Optical Disc Ripping & Archival Control Center 🌟
+﻿🌟 ArchivSector-OD v4.0 | Optical Disc Ripping, Burning & Archival Control Center 🌟
 
 Hey everyone! 👋
 
-Welcome to **ArchivSector-OD v4.0 Beta 6**, a test version of v4.0! ⚠️ It's
-a pre-release: everything should work, but this is the version where you
-help find what doesn't. If you'd rather stay on a finished version, keep
-v3.4.
+Welcome to **ArchivSector-OD v4.0**! 🎄 It's the biggest update yet: the
+app now burns discs too, with its own disc writer, so backing up a disc,
+burning it and checking it all happen in one free program, with no ads
+and no paid version. Thanks to everyone who tried the six betas.
 
 Version 2.0 was a complete rewrite: the
 app is now a native Windows program built in C# (.NET 10), replacing the old
@@ -27,261 +27,116 @@ handful of improvements on top.
    mkvmerge, Redumper, and optionally ImgBurn and Subtitle Edit), then
    insert a disc.
 
-Coming from v3.x? The app's update check doesn't offer betas, so this one
-is a manual download: unzip it into a NEW folder (keep your v3.4 folder if
-you want to go back). Your settings, history, and cached artwork are kept
--- they're stored separately in your AppData folder. When v4.0 itself is
-released, the beta offers it to you by itself.
+Coming from v3.x? The app offers v4.0 by itself when it starts (or use
+Check for Updates in Settings): say yes and it downloads, installs and
+restarts. Your settings, history, and cached artwork are kept -- they're
+stored separately in your AppData folder.
 
-Already on an earlier beta? Replace that folder with this one.
+Coming from a v4.0 beta? The beta offers v4.0 by itself too, or replace
+that folder with this one.
 
 📅 New builds come out on the 1st and 3rd Friday of each month (the
 following Friday when that's a holiday).
 
 ========================================================================
-🎨 NEW IN V4.0 BETA 6 — ARTWORK, DVD DECRYPTED ISO, SRT SUBTITLES & LAYOUTS
+🔥 NEW IN V4.0 (since v3.4) — OUR OWN DISC WRITER, A BURN TAB, MUSIC CDs
+   & SRT SUBTITLES
 ========================================================================
 
-• 🔓 DVD Decrypted ISO (via MakeMKV): the DVD menu's MakeMKV button makes
-  a single decrypted .iso straight away, with a progress bar.
-• 🔥 TargetFill Build & Burn: builds the padded ISO and sends it straight
-  to the Burn tab (every disc of a multi-disc set, one after another).
-• 🔥 Burn this ISO: on the drive card after a Blu-ray Full Backup or a
-  raw ISO dump, sends the ISO to the Burn tab's queue.
-• 📝 SRT subtitles after a Movie-Only rip: every subtitle track becomes
-  an .srt next to the MKV (Movie.eng.srt...), read by the OCR of your
-  own copy of Subtitle Edit 4.0.x (free, set it in Settings → 🛠
-  Programs; version 5 can't do it on its own, only ✍ Exact).
-  ✍ Exact opens the MKV in Subtitle Edit for its letter-by-letter OCR.
-  A choice under the button says what the MKV keeps afterwards: Both
-  (the SRT tracks added beside the original subtitles, the default),
-  SRT only (the originals replaced by the SRT) or Original only. Untick
-  "Also keep the .srt files" to keep only the MKV. The card shows the subtitles read so far and about how long is left.
-• Movie-Only MKVs and movie ISOs are named after the film the card shows
-  ("Escape Plan - The Extractors (2019).mkv") instead of the disc's
-  label, and the title picker names every title ("Title 1 · likely the
-  film").
-• The version number is on the status bar at the bottom of the window.
-• 🎵 Album covers for music CDs, found on iTunes from the CD-Text.
-• 🎮 SteamGridDB for game covers, as well as RAWG (free key in
-  Settings → 🌐 Online lookups; choose which one is tried first).
-• The film's year beside its title, and in the ISO's name
-  ("Beauty and the Beast (2017).iso").
-• "N versions found — pick one": when several films or games share a
-  title, the drive card asks instead of guessing.
-• Each disc keeps its own artwork, remembered by the disc's own ID, even
-  when two films share a disc label or the label means nothing
-  (DVD_ROM). Artwork folders are sorted by kind: games by console,
-  movies, music.
-• No automatic lookup for a disc with no real name (UNLABELED,
-  DVD_VIDEO, DVD_ROM...), which used to find unrelated films and games.
-• 📚 Burn queue: each burned disc gets the same summary card as the burn
-  screen (▸ Summary), and 📋 Copy queue summary copies the whole queue.
-• New drive bay layouts: Classic, Faceplate (each drive drawn like a
-  real drive front) and Card (with cover art). The button in the Drive
-  Bays header switches between them.
-• Time left on rips: Movie-Only and Full Backup show the speed, the time
-  so far and about how long is left (the ISO build and the own reader
-  too), a Full Backup shows the file it's copying, and the log records
-  how long each step took.
-• Closing the window while a rip, burn or other job is running asks
-  first, and on Yes stops the programs it started (MakeMKV and the rest)
-  instead of leaving them running.
-• A new TargetFill screen, the 🎨 Ultraviolet theme, and Console as the
-  theme new installs start in.
-• The Settings window opens as tall as its tallest section needs, so
-  every setting shows without scrolling (never taller than the screen).
-• A DVD raw ISO read without Redumper uses ArchivSector-OD's own reader
-  (live progress and Cancel) instead of ImgBurn.
-• 🐛 Fixed: two films with the same disc label shared one poster; the
-  Live log was squished on some window sizes; warning lines showed as
-  errors in the log; a music CD without CD-Text couldn't get an album
-  cover (🎨 Fetch Metadata & Artwork now searches iTunes for the artist
-  and album you type, and the CD remembers it); a 4K Blu-ray (BD-100)
-  showed as "BD-128 Quad Layer" and its backup went into a BD-128
-  folder; "Backup complete" named the deleted working folder instead of
-  the ISO; a decrypted backup was reported as "No Redump match" (Redump
-  doesn't list decrypted backups, so it now says N/A); dragging ISOs
-  from Explorer onto the burn queue did nothing (since Beta 5); odd
-  characters in MakeMKV's track names ("CCâ†'Text").
+🔥 Burning, with ArchivSector-OD's own writer
+• A new Burn tab with every disc recorder and its modes: Write, Burn
+  queue, Music CD, Copy disc, Build ISO, Read disc, Verify disc,
+  AccurateRip, Erase and Drive info.
+• The app talks to the drive itself and uses the whole disc. It writes
+  CD-R, CD-RW, DVD+R, DVD+R DL, DVD+RW, DVD-R, DVD-RW, BD-R, BD-R DL
+  and BD-RE. For a disc it can't burn, ImgBurn takes over automatically
+  (or Windows, without ImgBurn).
+• Every burn is verified sector by sector, and ends with a summary card:
+  the image, disc, drive, the speed chosen and the speed the drive
+  really set, how long it took, and what the verify found. 📋 Copy
+  summary puts it on the clipboard.
+• 📚 Burn queue: several images one after another, each verified and
+  ejected for the next blank. Drag and drop from Explorer, kept between
+  runs, with a summary card per disc and 📋 Copy queue summary.
+• BIN/CUE burning (data and music tracks, track gaps, CD-Text, hidden
+  tracks before track 1, Enhanced CDs in two sessions).
+• 🔁 Copy disc: an exact, verified copy of a data disc, a music CD or a
+  CD with both, with one drive or two, up to 10 copies.
+• 🧽 Erase CD-RW, DVD-RW, DVD+RW and BD-RE, quick or full.
+• 🎮 Xbox 360 game backups: .dvd layer break files, XGD2 and XGD3
+  recognised by themselves, the security data checked before burning,
+  and BurnerMAX help for XGD3.
 
-⚠ Known issues: SRT subtitles are read by OCR, which can misread a letter
-  now and then: check them, or use ✍ Exact. If Subtitle Edit has never
-  done OCR on your PC, open it once and OCR any subtitle with Tesseract
-  first. Everything listed for Beta 5 still applies, except closing
-  the app during a rip or burn: it now asks first.
+🎵 Music CDs
+• Music CD mode: make a music CD from WAV, FLAC, MP3, M4A/AAC or WMA
+  files, with CD-Text.
+• 🎯 AccurateRip: check a music CD you've read, track by track.
+• 🛡 Secure read and the drive's read offset set automatically, so a CD
+  read to BIN/CUE matches AccurateRip exactly.
+• 🎵 Album covers for music CDs from iTunes, even without CD-Text.
 
-========================================================================
-⚙️ NEW IN V4.0 BETA 5 — SETTINGS, BURN SUMMARY & BLU-RAY ISO WITHOUT IMGBURN
-========================================================================
+📝 SRT subtitles (Movie-Only MKV)
+• 📝 Make SRT subtitles turns a DVD's or Blu-ray's picture subtitles
+  into .srt files, read by the OCR of your own copy of Subtitle Edit
+  4.0.x (free; version 5 can't do it on its own). ✍ Exact opens the MKV
+  in Subtitle Edit for its letter-by-letter OCR.
+• Choose what the MKV keeps afterwards: Both (the SRT tracks beside the
+  original subtitles), SRT only or Original only, and whether the
+  separate .srt files are kept too. The card shows the subtitles read so
+  far and about how long is left.
 
-• ⚙ A new Settings window: sections down the left (General, Appearance,
-  Programs, Burning, Online lookups, Batch & drives, Redump checks,
-  About & updates), shown one at a time, with a line of help under
-  every setting.
-• 🎨 Every separate window follows your theme (Settings, History, ISO
-  Verifier, the pickers...), and changes with it while it's open.
-• ⧉ Pop out the Live log into its own window, to watch a burn from
-  another tab, over another program or on a second monitor.
-• A summary card at the end of a burn from the burn screen: the image,
-  the disc and drive, the writer, the speed chosen and the average
-  reached, how long it took, and what the verify found. 📋 Copy summary
-  puts it on the clipboard for a forum post or a bug report.
+💿 Ripping and backups
 • 💿 Blu-ray Full Backup no longer needs ImgBurn: the decrypted disc is
-  turned into a single ISO by ArchivSector-OD itself (UDF 2.50, the file
-  system Blu-ray players need, at any size), with a progress bar and
-  Cancel. ImgBurn is only used if the app's own build ever fails.
-• 💿 BD-R DL (50 GB) is burned by the own writer: tested with a 42 GB
-  Blu-ray backup on a Verbatim BD-R DL, matched sector for sector.
-• Write speeds tell the truth: a speed the drive only reaches at the
-  outer edge is shown as "up to 8x", and the log and summary card show
-  the speed the drive actually set.
-• Drive info shows a DVD's book type, the layers of a blank Blu-ray,
-  and which write speeds are steady (Speed details).
-• 🎮 BurnerMAX feels built in: after you close it, the DVD+R DL's
-  capacity is checked again by itself and the XGD3 burn carries on.
-• Copy disc recognises a movie disc and points you to the drive bay's
-  Full Backup (a bought disc's exact copy wouldn't play).
-• Both verifies count bad sectors exactly, and stop early on a
-  hopeless disc instead of grinding on for an hour.
-• Now built on .NET 10 (supported until November 2028). Still nothing
-  to install: everything it needs is in the folder.
-• 🐛 Fixed: a MakeMKV rip could freeze at 0% on a copy-protected disc.
-• 🐛 Fixed: desktop icons stopped responding while ArchivSector-OD was
-  minimized (new in the .NET 10 builds, found before release).
-• 🐛 Fixed: a white flash at start-up, Copy in the Live log doubling
-  line breaks, and drive names shown with padding in History.
-
-⚠ Known issues: DVD-R DL still goes to ImgBurn (or Windows). Some drives
-  read the start of a BD-R DL's second layer poorly: if a verify fails
-  just past sector 12,219,392, check the disc in another drive first.
-  Closing the app while a rip or burn is running stopped it without
-  asking (fixed in Beta 6: it now asks first).
-
-========================================================================
-🎵 NEW IN V4.0 BETA 4 — MUSIC CDs, ACCURATERIP & XBOX 360 GAMES
-========================================================================
-
-• 🎵 Music CD (new Burn mode): make a music CD from WAV, FLAC, MP3,
-  M4A/AAC or WMA files. Drop them in, reorder them, edit the track
-  names (read from the tags), and burn with CD-Text. Files that aren't
-  CD audio are converted by Windows itself, nothing to install.
-• 🎯 AccurateRip (new Burn mode): check a music CD you've read against
-  the AccurateRip database, track by track. The drive's offset is
-  found automatically.
-• 🛡 Secure read (Read disc and Copy disc): the CD is read twice and
-  any sector that differs is re-read until one version clearly wins.
-  It fixed two tracks on a worn test CD that read differently every
-  time.
-• 🎚 Read offset set automatically: music read to BIN/CUE is corrected
-  for your drive's offset (looked up in AccurateRip's drive list, or
-  learned), so it matches AccurateRip exactly.
-• 🎮 Xbox 360 games (backups of games you own):
-  - Burns .dvd layer break files, on the burn screen and in
-    the queue.
-  - Recognises Xbox 360 images by itself and sets the right layer
-    break (XGD2 and XGD3).
-  - Checks the game's security data before burning, so a bad download
-    or unzip is caught instead of wasting a disc.
-  - XGD3 games: opens your own copy of the BurnerMAX Payload Tool (not
-    included) to raise the disc's capacity, then 🔄 Check again. It
-    remembers which of your drives BurnerMAX works on.
-  - Burns at the slowest speed the disc offers by default.
-• 💿 CD-Text: shown in Drive info and on the drive card (the rip is
-  named "Artist - Album"), kept by Copy disc, and burned from a .cue.
-• Hidden tracks before track 1 are burned and copied.
+  turned into a single ISO (UDF 2.50, any size) by the app itself.
+• 🔓 DVD Decrypted ISO via MakeMKV: a DVD straight to one decrypted .iso.
+• 🔥 Burn this ISO on the drive card after a backup, and TargetFill
+  Build & Burn: the ISO goes straight to the burn queue.
+• Movie MKVs and ISOs are named after the film ("Escape Plan - The
+  Extractors (2019).mkv"), and the title picker names every title.
+• Time left on rips: speed, time so far and about how long is left.
 • 🎞 Movie-Only extracts several films from one disc, each as its own
   MKV.
-• Read disc saves music and mixed CDs as .bin + .cue, and PS1 games and
-  Video CDs as .bin + .cue too (an ISO can't hold their video and XA
-  audio).
-• Verify disc accepts a .cue as well as an ISO.
-• 📚 Burn queue: drag and drop files from Explorer, real speeds (16x,
-  12x, 8x...) instead of Fastest/Middle/Slowest, and the queue is kept
-  when you close the app.
-• The tray is opened and closed before verifying, so
-  the disc is read back fresh.
-• 📜 Live log in the Burn tab: every drive's activity as it happens,
-  with errors in red and a drive filter (it opens with the Burn tab;
-  Settings can turn that off). 📄 Open log now shows the
-  day's log in easy-to-read blocks, newest job first.
-• The own writer reads ahead into an 80 MiB buffer, so a burner with
-  a small buffer never waits for the hard drive.
+• Disc sizes measured properly: a 4K disc is a BD-66 or BD-100, never
+  "BD-128".
 
-========================================================================
-📀 NEW IN V4.0 BETA 3 — DVD-RW, ENHANCED CDs & FASTER CD COPYING
-========================================================================
+🖼️ Artwork
+• Each disc keeps its own artwork, remembered by the disc's own ID.
+• 🎮 SteamGridDB for game covers, as well as RAWG, and the film's year
+  beside its title. When several versions exist, the card asks.
 
-• 💿 Enhanced CDs / CD-Extra (music plus a data session): Copy disc
-  reads both sessions, and the own writer burns them in two sessions,
-  verified.
-• 🧽 DVD-RW: quick erase in about a minute, full erase in about 15
-  minutes with a progress bar, done by ArchivSector-OD itself. The own
-  writer burns a quick-erased DVD-RW, so no more hour-long erases.
-• 🔁 Copy disc reads CDs about 7 times faster (a 66-minute game CD in
-  2 minutes instead of 14).
-• Fixed: an erase could freeze and stop part-way while another drive
-  was in use. Two drives can now erase and burn side by side.
-• Fixed: ImgBurn now accepts BIN/CUE images when it takes over.
+🎨 The look
+• Eleven themes plus 🎨 Ultraviolet, and holiday themes that come on by
+  themselves for their week.
+• New drive bay layouts: Classic, Faceplate and Card.
+• A new Settings window (sections down the left, help under every
+  setting), and every window follows your theme.
+• 📜 Live log of every drive in the Burn tab, which can pop out into its
+  own window.
+• The version number on the status bar.
 
-========================================================================
-💿 NEW IN V4.0 BETA 2 — BIN/CUE BURNING & COPY DISC
-========================================================================
+⚙️ Under the hood
+• Now built on .NET 10 (supported until November 2028). Still nothing
+  to install: everything it needs is in the folder.
+• Closing the window while something is running asks first, and stops
+  the programs it started.
 
-• 💿 Burn BIN/CUE CD images with the own writer: pick a .cue on the burn
-  screen (or add it to the burn queue) with a blank CD-R or CD-RW in.
-  Data tracks, music tracks, one .bin per track (Redumper) or one for
-  the whole disc, track gaps, and music from .wav files. The verify
-  checks data exactly and lines up the music first.
-• 🔁 Copy disc (new Burn mode): an exact, verified copy of a data disc,
-  a music CD, or a CD with data and music (many games). One drive
-  (swap the discs when asked) or two, up to 10 copies.
-• 🧽 Erase BD-RE and DVD+RW: quick (seconds) or full (can be stopped).
-• Drive Bays: Eject/Close Tray follows the real tray, and a blank disc
-  shows who made it and its write speeds.
-• The verify shows the live speed, and runs at full speed after a
-  slower burn.
+⚠ Known issues
+• DVD-R DL isn't written by the own writer yet: ImgBurn (or Windows)
+  takes over for it. DVD+R DL is written by the own writer.
+• Some drives read the start of a BD-R DL's second layer poorly: if a
+  verify fails just past sector 12,219,392, check the disc in another
+  drive first.
+• An XGD3 Xbox 360 disc can't be verified in every drive, and BurnerMAX
+  only works on some drives.
+• SRT subtitles are read by OCR, which can misread a letter now and
+  then: check them, or use ✍ Exact. If Subtitle Edit has never done OCR
+  on your PC, open it once and OCR any subtitle with Tesseract first.
 
-========================================================================
-🔥 NEW IN V4.0 BETA 1 — OUR OWN DISC WRITER, A BURN TAB & THEMES
-========================================================================
+The full list of changes, beta by beta, is in CHANGELOG.md on GitHub.
 
-• 🔥 A new Burn tab, with every disc recorder and five modes:
-  - Write: burn ISOs, one at a time or as a queue.
-  - Build ISO: make an ISO from a folder, padded to fill the disc.
-  - Read disc: copy a data disc to an ISO.
-  - Verify disc: compare a disc with its ISO, sector by sector.
-  - Drive info: what your drive can do and everything about the disc
-    in it, including who made it and its write speeds.
-• ArchivSector-OD's own writer: the app now talks to the drive itself
-  and uses the whole disc. It writes CD-R, CD-RW, DVD+R, DVD+R DL,
-  DVD+RW, DVD-R, DVD-RW, BD-R and BD-RE, and it's the default. For a
-  disc it can't burn, ImgBurn takes over automatically (or Windows,
-  without ImgBurn). You can still pick ImgBurn or Windows yourself.
-• Choose the write speed (or leave it on Fastest).
-• 📚 Burn queue: several ISOs one after another, each verified, with
-  an optional disc health check, then ejected for the next blank.
-• 🧽 Erase CD-RW and DVD-RW (quick or full).
-• Drive cards update by themselves when a tray opens or shuts, even
-  with the drive's own button, and show who made the disc.
-• TargetFill: "Use the blank disc in drive…" measures a blank disc's
-  exact size and fills to it.
-• 🎨 Eleven themes, plus holiday themes that come on by themselves for
-  their week (🎃 Halloween, Remembrance Day, 🎄 Christmas, 🍁 Canada
-  Day, Independence Day). Pick your usual theme during that week and
-  it stays.
-• Clearer messages when a disc fails, better movie artwork matches,
-  and the CD-R size is now exactly what a blank 80-minute CD-R holds.
-
-⚠ Known issues: dual-layer DVD-R DL and BD-R DL go to ImgBurn for now.
-  XGD3 Xbox 360 games haven't been tested on a console yet (XGD2 games
-  have), and BurnerMAX only works on some drives.
-
-🙏 Please report what you find, good or bad, on GitHub (Issues → Bug
-  report). Include Burn → Drive info → 📋 Copy report (your drive and
-  disc), the disc brand, and that day's log from
-  %AppData%\ArchivSector-OD\Logs. The own writer has been tested on an
-  ASUS BW-16D1HT, so other drives are what's needed most.
+🙏 Found a problem? Report it on GitHub (Issues → Bug report). Include
+  Burn → Drive info → 📋 Copy report (your drive and disc), the disc
+  brand, and that day's log from %AppData%\ArchivSector-OD\Logs.
 
 ========================================================================
 🔗 NEW IN V3.4 — SHORTCUT CHECK & SMALL ADDITIONS
@@ -610,8 +465,22 @@ following Friday when that's a holiday).
 
 📝 SRT Subtitles (Movie-Only MKV)
 • Every subtitle track of the MKV saved as an .srt next to it, read by
-  the OCR of your own copy of Subtitle Edit 4.0.x, or opened in Subtitle Edit
-  for its exact, letter-by-letter OCR.
+  the OCR of your own copy of Subtitle Edit 4.0.x, or opened in Subtitle
+  Edit for its exact, letter-by-letter OCR.
+• Choose what the MKV keeps afterwards (SRT and the original subtitles,
+  SRT only, or the originals only), and whether the .srt files are kept.
+
+🔥 Disc Burning (ArchivSector-OD's own writer)
+• Burns CD-R/RW, DVD±R, DVD±RW, DVD+R DL, BD-R (BD-R DL too) and BD-RE
+  using the whole disc, then verifies it sector by sector, with a
+  summary card for every burn.
+• Burn queue, BIN/CUE images, music CDs from your own files, Copy disc,
+  Build ISO, Read disc (with secure read), AccurateRip, Verify disc,
+  Erase and Drive info, all in the Burn tab.
+• Xbox 360 game backups (.dvd layer break files, XGD2/XGD3), with
+  BurnerMAX help for XGD3.
+• ImgBurn or Windows takes over automatically for a disc the own writer
+  can't burn.
 
 🔔 Notifications & Convenience
 • Windows notification and a completion sound when a rip finishes.
@@ -722,6 +591,10 @@ Blank discs it burns (own writer, whole disc):
 ========================================================================
 🔮 PLANNED — NOT YET BUILT
 ========================================================================
+
+🎬 Fit a movie to a disc (planned for v4.1)
+• Shrink a Blu-ray to fit a smaller disc with HandBrake and tsMuxeR,
+  join a film's pieces into one MKV, and make a single-version ISO.
 
 ☁️ Cloud/NAS Mirror
 • Auto-sync completed archives to a secondary backup location.

@@ -4,6 +4,35 @@ All notable changes to **ArchivSector-OD** will be documented in this file. This
 
 ---
 
+## v4.0.0 - 2026-12-18
+
+**ArchivSector-OD v4.0**, the finished version of the six betas below, and the biggest update yet: ArchivSector-OD now **burns discs too**, with its own disc writer, so backing up a disc, burning it and checking it all happen in one program. Everything below is new since **v3.4**, and every beta's own entry lists it in full.
+
+### ✨ Highlights
+* **🔥 ArchivSector-OD's own disc writer** and a **Burn tab**: it talks to the drive itself and uses the whole disc, writing CD-R/RW, DVD±R, DVD±RW, DVD+R DL, BD-R (BD-R DL too) and BD-RE, verified sector by sector, with a **summary card** for every burn. ImgBurn or Windows takes over automatically for a disc it can't burn. *(Betas 1, 2 and 5)*
+* **📚 Burn queue**, **BIN/CUE burning** (music tracks, CD-Text, hidden tracks, Enhanced CDs), **🔁 Copy disc**, **Build ISO**, **Read disc**, **Verify disc**, **🧽 Erase** and **Drive info**. *(Betas 1 to 4)*
+* **🎵 Music CDs** from WAV, FLAC, MP3, M4A/AAC or WMA, **🎯 AccurateRip**, **🛡 secure read** and the read offset set automatically. *(Beta 4)*
+* **🎮 Xbox 360 game backups:** .dvd layer break files, XGD2/XGD3 recognised by themselves, the security data checked before burning, and BurnerMAX help for XGD3. *(Betas 4 and 5)*
+* **💿 Blu-ray Full Backup to a single ISO without ImgBurn**, and **🔓 DVD Decrypted ISO** via MakeMKV. *(Betas 5 and 6)*
+* **📝 SRT subtitles** after a Movie-Only rip, with Subtitle Edit 4.0.x's OCR: the MKV can keep the SRT, the originals or both, and the .srt files are optional. *(Beta 6)*
+* **🖼️ Artwork per disc**, album covers for music CDs, SteamGridDB for game covers, and movies named after the film. *(Beta 6)*
+* **🎨 Twelve themes** with holiday themes, **three drive bay layouts**, a **new Settings window**, and a **📜 Live log** that pops out. *(Betas 1, 5 and 6)*
+* **Now built on .NET 10** (supported until November 2028), still with nothing to install. *(Beta 5)*
+
+### 🔧 Changed since Beta 6
+* **The version number** is 4.0.0, and the app's update check now offers it to everyone on v2.3 or later, betas included. Nothing else changed: no problems were reported in Beta 6.
+
+### ⚠ Known issues
+* **DVD-R DL** isn't written by the own writer yet: ImgBurn or Windows takes over for it. DVD+R DL is written by the own writer.
+* **The start of a BD-R DL's second layer can be hard for some drives to read back.** If a verify fails only just past sector 12,219,392, check the disc in another drive before giving up on it.
+* **An XGD3 Xbox 360 disc** (burned with its capacity raised) can't be verified in every drive, and **BurnerMAX** only works on some drives.
+* **SRT subtitles are read by OCR**, which can misread a letter now and then: check them, or use **✍ Exact**. If Subtitle Edit has never done OCR on the PC, open it once and OCR any subtitle with Tesseract first.
+
+### Reporting a problem
+Open an issue on GitHub with **Burn → Drive info → 📋 Copy report**, the disc type and brand, and that day's log from `%AppData%\ArchivSector-OD\Logs`.
+
+---
+
 ## v4.0.0-beta6 - 2026-12-04 (pre-release)
 
 The sixth test version of v4.0, and the last one with new features: from here to v4.0 (planned for December 18) only fixes go in. Everything below is new since Beta 5. This one is mostly about **artwork** (album covers, a second source for game covers, and the right poster for every disc), **DVD Decrypted ISO**, **TargetFill Build & Burn**, **SRT subtitles** and **new drive bay layouts**.
