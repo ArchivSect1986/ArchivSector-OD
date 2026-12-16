@@ -63,6 +63,10 @@
                         title="Auto-starts a rip on disc insert with no confirmation dialogs -- Blu-ray goes straight to Full Backup, DVD to a raw ISO dump.">
                     <span class="dot"></span>Unattended @(config.UnattendedAutoStart ? "on" : "off")
                 </button>
+                <button class="unattended-pill @(config.DriveBayStyle != "classic" ? "on" : "")" @onclick="CycleDriveBayLayout"
+                        title="Beta: the drive-bay layout. Click to cycle: Classic, Faceplate (2/3 columns), Card (2/3 columns).">
+                    <span class="dot"></span>@(config.DriveBayStyle == "classic" ? "Layout: Classic" : (config.DriveBayStyle == "faceplate" ? "Faceplate " : "Card ") + config.DriveBayCols + "-col")
+                </button>
             }
             <button class="icon-btn" @onclick="ShowHistory" title="History" aria-label="History">📜</button>
             <button class="icon-btn" @onclick="OpenIsoVerifier" title="ISO Verifier" aria-label="ISO Verifier">🔍</button>
@@ -114,21 +118,21 @@
 
     @* Both tabs stay mounted; the hidden one is only hidden, so running
        rips and a running TargetFill job keep going across tab switches. *@
-    <div style="display: @(activeTab == "fill" ? "block" : "none");">
+    <div class="tab-pane @(activeTab == "fill" ? "show" : "")">
         <TargetFillPanel SourceRequest="@targetFillSource" RequestId="@targetFillRequestId" />
     </div>
 
     @if (!fillOnly)
     {
     @* Burn tab (in progress). It only scans the drives once it's first shown. *@
-    <div style="display: @(activeTab == "burn" ? "block" : "none");">
-        <BurnTab Visible="@(activeTab == "burn")" />
+    <div class="tab-pane @(activeTab == "burn" ? "show" : "")">
+        <BurnTab Visible="@(activeTab == "burn")" BurnIsoRequest="@burnIsoRequest" BurnRequestId="@burnRequestId" />
     </div>
 
-    <div style="display: @(activeTab == "bays" ? "block" : "none");">
+    <div class="tab-pane @(activeTab == "bays" ? "show" : "")">
     @if (driveStates.Count == 0)
     {
-        <div class="bays-grid">
+        <div class="bays-grid @(config.DriveBayStyle == "classic" ? "" : $"{config.DriveBayStyle} cols-{config.DriveBayCols}")">
             <p style="color: var(--text-muted); padding: 20px;">
                 No optical drives detected on this machine.
             </p>
@@ -136,7 +140,7 @@
     }
     else
     {
-        <div class="bays-grid">
+        <div class="bays-grid @(config.DriveBayStyle == "classic" ? "" : $"{config.DriveBayStyle} cols-{config.DriveBayCols}")">
             @foreach (var letter in driveStates.Keys.OrderBy(l => l))
             {
                 var st = driveStates[letter];
@@ -156,6 +160,7 @@
                               BlankFreeBytes="@st.BlankFreeBytes" BlankTotalBytes="@st.BlankTotalBytes"
                               DriveModel="@(hw?.Caption ?? "")"
                               DriveFirmware="@(hw?.Firmware ?? "")"
+                              BayStyle="@config.DriveBayStyle"
                               TabVisible="@(activeTab == "bays")" />
             }
         </div>
@@ -166,11 +171,11 @@
     <footer class="app-footer">
         @if (fillOnly)
         {
-            <span>TargetFill window (opened from the right-click menu) — drive bays are in the main ArchivSector-OD window</span>
+            <span>TargetFill window (opened from the right-click menu) — drive bays are in the main ArchivSector-OD window &nbsp;•&nbsp; v@(UpdateCheckService.CurrentVersionDisplay)</span>
         }
         else
         {
-            <span>Active Bays: @driveStates.Count &nbsp;•&nbsp; Discs Loaded: @LoadedCount/@driveStates.Count &nbsp;•&nbsp; Active Jobs: @BatchSyncService.ActiveCount @(BatchSyncService.QueuedCount > 0 ? $"(+{BatchSyncService.QueuedCount} queued)" : "")</span>
+            <span>Active Bays: @driveStates.Count &nbsp;•&nbsp; Discs Loaded: @LoadedCount/@driveStates.Count &nbsp;•&nbsp; Active Jobs: @BatchSyncService.ActiveCount @(BatchSyncService.QueuedCount > 0 ? $"(+{BatchSyncService.QueuedCount} queued)" : "") &nbsp;•&nbsp; v@(UpdateCheckService.CurrentVersionDisplay)</span>
         }
         <span>ENGINE BUS: READY</span>
     </footer>
@@ -179,7 +184,7 @@
 
 @code {
     private AppConfig config = new();
-    private string currentTheme = "midnight";
+    private string currentTheme = "console";
     // The themes offered in the 🎨 menu. Each Id matches a [data-theme="…"]
     // block in app.css; the colours here only draw the little preview tile.
     private sealed record ThemeInfo(string Id, string Name, string Background, string Panel, string Accent, string Text);
@@ -194,6 +199,7 @@
         new("swiss",    "Swiss",        "#ffffff", "#111111", "#111111", "#d40000"),
         new("table",    "Power Table",  "#f4f4f4", "#c6c6c6", "#0f62fe", "#161616"),
         new("neon",     "Neon",         "#100820", "#3a2a6b", "#3df5ff", "#ff4fc3"),
+        new("ultraviolet","Ultraviolet", "#060109", "#2e155c", "#b84dff", "#f0e8ff"),
         new("catalog",  "Catalog",      "#dfe0d8", "#b9bbae", "#2f5d8a", "#23261f"),
         new("kiosk",    "Big Tiles",    "#000000", "#3d3d3d", "#ffd60a", "#ffffff"),
     };
@@ -229,6 +235,8 @@
     private string activeTab = "bays";
     private string? targetFillSource = null;
     private int targetFillRequestId = 0;
+    private string? burnIsoRequest = null;
+    private int burnRequestId = 0;
 
     // Opened from the right-click menu (--targetfill "<folder>").
     private bool fillOnly = false;
@@ -238,6 +246,14 @@
         targetFillSource = folder;
         targetFillRequestId++;
         activeTab = "fill";
+        StateHasChanged();
+    });
+
+    private void OnBurnRequested(string isoPath) => InvokeAsync(() =>
+    {
+        burnIsoRequest = isoPath;
+        burnRequestId++;
+        activeTab = "burn";
         StateHasChanged();
     });
     private string? shortcutMessage = null;
@@ -289,6 +305,7 @@
 
         BatchSyncService.StateChanged += OnBatchSyncStateChanged;
         TargetFillHandoff.Requested += OnTargetFillRequested;
+        BurnHandoff.Requested += OnBurnRequested;
 
         // Drives are checked on a background thread every 2 seconds. A drive
         // spinning up after its tray closes can keep Windows busy for several
@@ -391,32 +408,85 @@
         config = fresh;
     }
 
+    private void CycleDriveBayLayout()
+    {
+        var fresh = ConfigService.Load();
+        var style = fresh.DriveBayStyle;
+        var cols = fresh.DriveBayCols;
+        (style, cols) = (style, cols) switch
+        {
+            ("classic", _) => ("faceplate", 2),
+            ("faceplate", 2) => ("faceplate", 3),
+            ("faceplate", _) => ("card", 2),
+            ("card", 2) => ("card", 3),
+            _ => ("classic", 2),
+        };
+        fresh.DriveBayStyle = style;
+        fresh.DriveBayCols = cols;
+        ConfigService.Save(fresh);
+        config = fresh;
+    }
+
+    // One Settings window at a time: clicking ⚙ again brings the open one
+    // to the front (beta 5; each click used to open another).
+    private SettingsWindow? settingsWindow;
+
     private void OpenSettings()
     {
+        if (settingsWindow is not null)
+        {
+            if (settingsWindow.WindowState == System.Windows.WindowState.Minimized)
+                settingsWindow.WindowState = System.Windows.WindowState.Normal;
+            settingsWindow.Activate();
+            return;
+        }
         config = ConfigService.Load();
-        var window = new SettingsWindow(config)
+        settingsWindow = new SettingsWindow(config)
         {
             Owner = System.Windows.Application.Current.MainWindow
         };
-        window.Show();
+        settingsWindow.Closed += (_, _) => settingsWindow = null;
+        settingsWindow.Show();
     }
+
+    // One History window at a time too.
+    private HistoryWindow? historyWindow;
 
     private void ShowHistory()
     {
-        var window = new HistoryWindow
+        if (historyWindow is not null)
+        {
+            if (historyWindow.WindowState == System.Windows.WindowState.Minimized)
+                historyWindow.WindowState = System.Windows.WindowState.Normal;
+            historyWindow.Activate();
+            return;
+        }
+        historyWindow = new HistoryWindow
         {
             Owner = System.Windows.Application.Current.MainWindow
         };
-        window.Show();
+        historyWindow.Closed += (_, _) => historyWindow = null;
+        historyWindow.Show();
     }
+
+    // One ISO Verifier window at a time too.
+    private IsoVerifierWindow? isoVerifierWindow;
 
     private void OpenIsoVerifier()
     {
-        var window = new IsoVerifierWindow
+        if (isoVerifierWindow is not null)
+        {
+            if (isoVerifierWindow.WindowState == System.Windows.WindowState.Minimized)
+                isoVerifierWindow.WindowState = System.Windows.WindowState.Normal;
+            isoVerifierWindow.Activate();
+            return;
+        }
+        isoVerifierWindow = new IsoVerifierWindow
         {
             Owner = System.Windows.Application.Current.MainWindow
         };
-        window.Show();
+        isoVerifierWindow.Closed += (_, _) => isoVerifierWindow = null;
+        isoVerifierWindow.Show();
     }
 
 
@@ -613,7 +683,7 @@
     internal static string PickStartTheme(AppConfig c)
     {
         string regular = Themes.Any(t => t.Id == c.RegularTheme) ? c.RegularTheme
-                       : Themes.Any(t => t.Id == c.Theme) ? c.Theme : "midnight";
+                       : Themes.Any(t => t.Id == c.Theme) ? c.Theme : "console";
         if (IsSeasonal(c.Theme) && SeasonalNow.Any(t => t.Id == c.Theme)) return c.Theme;
         if (c.AutoSeasonalTheme)
         {
@@ -623,6 +693,10 @@
         if (IsSeasonal(c.Theme)) return regular;
         return Themes.Any(t => t.Id == c.Theme) ? c.Theme : regular;
     }
+
+    /// <summary>A theme's name as the 🎨 menu shows it ("Midnight", "Remembrance Day"), for Settings.</summary>
+    internal static string ThemeName(string id) =>
+        Themes.Concat(Seasonal.Select(s => s.Info)).FirstOrDefault(t => t.Id == id)?.Name ?? id;
 
     private static string DeclineKey(string id) => $"{id}:{DateTime.Today.Year}";
 
@@ -670,5 +744,6 @@
         driveWatchTimer?.Dispose();
         BatchSyncService.StateChanged -= OnBatchSyncStateChanged;
         TargetFillHandoff.Requested -= OnTargetFillRequested;
+        BurnHandoff.Requested -= OnBurnRequested;
     }
 }

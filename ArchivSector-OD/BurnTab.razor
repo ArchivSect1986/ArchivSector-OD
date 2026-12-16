@@ -39,7 +39,7 @@
         <button class="nav-btn @(mode == "music" ? "active" : "")" @onclick='() => mode = "music"'>🎵 Music CD</button>
         <button class="nav-btn @(mode == "read" ? "active" : "")" @onclick='() => mode = "read"'>📀 Read disc</button>
         <button class="nav-btn @(mode == "copy" ? "active" : "")" @onclick='() => mode = "copy"'>🔁 Copy disc</button>
-        <button class="nav-btn @(mode == "verify" ? "active" : "")" @onclick='() => mode = "verify"'>✔ Verify disc</button>
+        <button class="nav-btn @(mode == "verify" ? "active" : "")" @onclick='() => mode = "verify"'><span style="color: var(--success);">✔</span> Verify disc</button>
         <button class="nav-btn @(mode == "accuraterip" ? "active" : "")" @onclick='() => mode = "accuraterip"'>🎯 AccurateRip</button>
         <button class="nav-btn @(mode == "info" ? "active" : "")" @onclick='() => mode = "info"'>🔎 Drive info</button>
         @* Beta 4: today's log, without going back to the drive bays, and the
@@ -109,7 +109,9 @@
             {
                 <div class="bay-card">
                     <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;">
-                        <h2>@drive.DisplayName</h2>
+                        @* Beta 5: a long drive name stays on one line (ending in … if it
+                           doesn't fit in the theme's font); the drive's full name shows on hover. *@
+                        <h2 style="flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="@($"{drive.Vendor} {drive.Model}".Trim())">@drive.DisplayName</h2>
                         @if (drive.DriveLetter.Length > 0)
                         {
                             <button class="icon-btn" style="flex: 0 0 auto; width: auto; padding: 0 10px; font-size: 13px; font-weight: 600;"
@@ -233,6 +235,10 @@
     private bool wasVisible;
     /// <summary>True while the Burn tab is the one showing.</summary>
     [Parameter] public bool Visible { get; set; }
+    [Parameter] public string? BurnIsoRequest { get; set; }   // beta 6: an ISO sent from a drive bay's "Burn this ISO"
+    [Parameter] public int BurnRequestId { get; set; }
+    private int lastBurnRequestId = -1;
+    private string? pendingBurnIso;
 
     private IReadOnlyList<BurnerDrive>? drives;
     private string mode = "write";
@@ -425,6 +431,17 @@
 
     // First time the tab is shown: scan, then keep watching the trays
     // (v4.0 week 6), so "Refresh drives" is only needed now and then.
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (pendingBurnIso is not null && queue is not null)
+        {
+            var iso = pendingBurnIso;
+            pendingBurnIso = null;
+            queue.AddIso(iso);
+            StateHasChanged();
+        }
+    }
+
     protected override async Task OnParametersSetAsync()
     {
         // The tab has just been shown: open the live log (Settings can turn this off).
@@ -433,6 +450,17 @@
             try { if (ConfigService.Load().LiveLogOpensWithBurnTab) showLiveLog = true; } catch { }
         }
         wasVisible = Visible;
+
+        if (BurnRequestId != lastBurnRequestId)
+        {
+            lastBurnRequestId = BurnRequestId;
+            if (!string.IsNullOrWhiteSpace(BurnIsoRequest))
+            {
+                mode = "write";
+                if (queue is not null) queue.AddIso(BurnIsoRequest);
+                else pendingBurnIso = BurnIsoRequest;
+            }
+        }
 
         if (Visible && !scannedOnce)
         {

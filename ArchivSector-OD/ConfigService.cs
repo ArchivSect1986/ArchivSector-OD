@@ -8,7 +8,7 @@ namespace ArchivSector_OD
     // config file can never prevent the app from starting.
     public class AppConfig
     {
-        public string Theme { get; set; } = "midnight";
+        public string Theme { get; set; } = "console";
 
         // v4.0: the last everyday (non-seasonal) theme picked. A seasonal
         // theme (Halloween, Canada Day...) is only offered around its date;
@@ -26,7 +26,12 @@ namespace ArchivSector_OD
         public string RedumperPathOverride { get; set; } = "";
         public string ImgBurnPathOverride { get; set; } = "";
         public string MkvmergePathOverride { get; set; } = "";
+        public string SubtitleEditPathOverride { get; set; } = "";   // beta 6: Subtitle Edit, for SRT subtitles from a Movie-Only MKV
+        public bool KeepSrtFiles { get; set; } = true;   // beta 6: once the SRTs are in the MKV, also keep the .srt files next to it
+        public string SrtInMkv { get; set; } = "both";   // beta 6: after Make SRT, the MKV keeps "both" (SRT + the original picture subtitles), "srt" only, or "original" only
         public string RawgApiKey { get; set; } = "";
+        public string SteamGridDbApiKey { get; set; } = "";   // beta 6: game box-art fallback when RAWG is down
+        public string GameArtSource { get; set; } = "RAWG";   // beta 6: which game art source to try first ("RAWG" or "SteamGridDB"); the other is the fallback
         public string TmdbApiKey { get; set; } = "";
 
         public bool AutoCategorize { get; set; } = true;
@@ -92,6 +97,8 @@ namespace ArchivSector_OD
         // like everything else here, but lives in AppShell's header,
         // matching where the Python app puts its own equivalent.
         public bool UnattendedAutoStart { get; set; } = false;
+        public string DriveBayStyle { get; set; } = "classic";   // beta 6: drive-bay layout: "classic", "faceplate", or "card"
+        public int DriveBayCols { get; set; } = 2;               // columns for the faceplate/card styles (2 or 3)
 
         public Dictionary<string, string> BayLabels { get; set; } = new();
 
@@ -123,6 +130,7 @@ namespace ArchivSector_OD
         public bool PadIsoCopy { get; set; } = true;   // v3.3 "Pad an existing ISO": copy (true) or pad the original
         public bool Stealth { get; set; } = false;
         public bool Sound { get; set; } = true;        // "Audio Feedback Cues"
+        public bool NewLook { get; set; } = true;      // beta 6 experiment: the new TargetFill screen (false = classic)
 
         private static string FilePath => Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),

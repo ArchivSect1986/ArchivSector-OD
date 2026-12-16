@@ -50,7 +50,7 @@ else if (state == State.Confirm && isoPath is not null)
                 {
                     <span style="color: var(--amber);">💡 @hint</span>
                 }
-                <span>An XGD3 game needs @BurnEngine.Xgd3Sectors.ToString("N0") sectors, and this DVD+R DL takes @(raisedSectors > 0 ? raisedSectors.ToString("N0") : "fewer"). Raise its capacity with the <strong>BurnerMAX Payload Tool</strong>: pick <strong>@DriveLetter:</strong> in its list and click <strong>BurnerMAX</strong> (tick <strong>Auto</strong> there to have it do every blank you put in). Then click Check again.</span>
+                <span>An XGD3 game needs @BurnEngine.Xgd3Sectors.ToString("N0") sectors, and this DVD+R DL takes @(raisedSectors > 0 ? raisedSectors.ToString("N0") : "fewer"). Raise its capacity with the <strong>BurnerMAX Payload Tool</strong>: pick <strong>@DriveLetter:</strong> in its list and click <strong>BurnerMAX</strong> (tick <strong>Auto</strong> there to have it do every blank you put in). When you close BurnerMAX, the capacity is checked here on its own.</span>
                 <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                     <button class="shortcut-btn" @onclick="OpenBurnerMax">🛠 Open BurnerMAX</button>
                     <button class="shortcut-btn" @onclick="CheckCapacity" disabled="@checkingCapacity">@(checkingCapacity ? "⏳ Checking…" : "🔄 Check again")</button>
@@ -199,28 +199,25 @@ else if (state == State.Running)
 }
 else if (state == State.Done && result is not null)
 {
-    <div class="bay-status" style="flex-direction: column; align-items: stretch; gap: 6px; margin-top: 6px;">
+    @* Beta 5: the result as a summary card: what was burned, on what, how,
+       and what the verify found (with the problem sectors), plus 📋 Copy
+       summary for a forum post or bug report and 📄 Open log. *@
+    <div class="bay-status" style="flex-direction: column; align-items: stretch; gap: 8px; margin-top: 6px;">
         <strong style="color: @ResultColor;">@ResultIcon @result.Message</strong>
-        <span class="bay-subtitle" style="margin: 0;">
-            @Path.GetFileName(isoPath)
-            @if (result.Burned)
+        <div style="display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; font-size: 12px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm, 6px); background: var(--bg-panel-alt);">
+            @foreach (var row in SummaryRows())
             {
-                <text> • burned in @Dur(result.BurnTime)</text>
+                <span style="color: var(--text-muted); white-space: nowrap;">@row.Label</span>
+                <span style="color: @row.Colour; overflow-wrap: anywhere;">@row.Value</span>
             }
-            @if (result.Verified is not null)
-            {
-                <text> • checked in @Dur(result.VerifyTime)</text>
-            }
-            @if (health is not null && health.ReportPath is not null)
-            {
-                <text> • health report saved</text>
-            }
-        </span>
+        </div>
         <div style="display: flex; gap: 6px; flex-wrap: wrap;">
             @if (result.Burned)
             {
                 <button class="bay-btn tray-btn" style="width: auto; flex: 1;" @onclick="Eject">⏏ Eject disc</button>
             }
+            <button class="bay-btn tray-btn" style="width: auto; flex: 1;" @onclick="CopySummary" title="Copies this summary, for a forum post or a bug report">@(summaryCopied ? "✓ Copied" : "📋 Copy summary")</button>
+            <button class="bay-btn tray-btn" style="width: auto; flex: 1;" @onclick="LogService.OpenToday" title="Today's log, with every step of this burn">📄 Open log</button>
             <button class="bay-btn tray-btn" style="width: auto; flex: 1;" @onclick="OpenIsoFolder">📂 ISO folder</button>
             <button class="bay-btn tray-btn" style="width: auto; flex: 1;" @onclick="Reset">Close</button>
         </div>
@@ -346,6 +343,7 @@ else if (state == State.Done && result is not null)
     private bool checkingCapacity;
     private bool xboxBlank;              // an Xbox 360 image whose security data is blank: not burned
     private string? burnerMaxNote;
+    private bool disposed;
     private bool NeedsBurnerMax => xboxKind == "XGD3" && BlankMediaType == "DVD+R DL" && raisedSectors < BurnEngine.Xgd3Sectors;
 
     private async Task CheckCapacity()
@@ -384,8 +382,27 @@ else if (state == State.Done && result is not null)
                 cfg.BurnerMaxPath = exe;
                 ConfigService.Save(cfg);
             }
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) });
-            burnerMaxNote = $"BurnerMAX is open: pick {DriveLetter}: and click BurnerMAX, then Check again here.";
+            // Beta 6: keep the handle so the capacity can be read again on
+            // its own when BurnerMAX closes, instead of a trip back to
+            // "Check again". The button stays as a manual fallback.
+            var proc = new System.Diagnostics.Process
+            {
+                StartInfo = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) },
+                EnableRaisingEvents = true,
+            };
+            proc.Exited += (_, _) =>
+            {
+                try { proc.Dispose(); } catch { }
+                _ = InvokeAsync(async () =>
+                {
+                    // The component may be gone, or the disc/drive changed: only
+                    // re-check when this blank still needs BurnerMAX.
+                    if (disposed || !NeedsBurnerMax) return;
+                    await CheckCapacity();
+                });
+            };
+            proc.Start();
+            burnerMaxNote = $"BurnerMAX is open: pick {DriveLetter}: and click BurnerMAX. When you close BurnerMAX, the capacity is checked here on its own.";
             LogService.Write($"{DriveLetter}:", "Burn: opened BurnerMAX for an XGD3 game: " + exe);
         }
         catch (Exception ex) { burnerMaxNote = "BurnerMAX couldn't be opened: " + ex.Message; }
@@ -412,9 +429,51 @@ else if (state == State.Done && result is not null)
     private static string F(double v) => v.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 
     private bool HealthBad => health?.Verdict == DiscHealthService.Level.Damaged;
-    private string ResultColor => HealthBad ? "var(--danger)" : result?.Verified == true ? "var(--success)"
-        : result?.Verified == false || result?.Burned != true ? "var(--danger)" : "var(--amber)";
-    private string ResultIcon => HealthBad ? "⚠" : result?.Verified == true ? "✅" : result?.Verified == false || result?.Burned != true ? "⚠" : "✓";
+
+    // ---- The summary card (beta 5) ----
+    // What the burn was, remembered when it starts (the choices can change after).
+    private string resultEngine = "";
+    private double resultSpeed;
+    private bool resultSwitched;      // the own writer couldn't start and another program took over
+    private long resultBytes;
+    // The disc type and its 1x, remembered at the start: once burned, the
+    // disc isn't blank any more and BlankMediaType comes back empty.
+    private string resultDisc = "";
+    private double resultOneX = 4_500_000;
+    private DateTime resultTime;
+    private bool summaryCopied;
+
+    // Beta 6: the card's rows and text come from BurnSummary, shared with the burn queue.
+    private BurnSummary.Info SummaryInfo() => new()
+    {
+        ImagePath = isoPath ?? "",
+        ImageBytes = resultBytes,
+        Disc = resultDisc,
+        DriveLetter = DriveLetter,
+        DriveModel = DriveModel,
+        Engine = resultEngine,
+        Switched = resultSwitched,
+        SpeedChosen = resultSpeed,
+        OneX = resultOneX,
+        Result = result,
+        Health = health,
+        Time = resultTime,
+    };
+
+    private List<BurnSummary.Row> SummaryRows() => result is null ? new() : BurnSummary.Rows(SummaryInfo());
+
+    private async Task CopySummary()
+    {
+        if (result is null) return;
+        try { System.Windows.Clipboard.SetText(BurnSummary.Text(SummaryInfo())); } catch { return; }
+        summaryCopied = true;
+        StateHasChanged();
+        await Task.Delay(1500);
+        summaryCopied = false;
+        StateHasChanged();
+    }
+    private string ResultColor => BurnSummary.Colour(SummaryInfo());
+    private string ResultIcon => BurnSummary.Icon(SummaryInfo());
 
     protected override void OnParametersSet()
     {
@@ -550,12 +609,19 @@ else if (state == State.Done && result is not null)
         bool delete = deleteIso && verify && !NoWindows;
         string engineName = direct ? "ArchivSector-OD's own writer" : imgBurn ? "ImgBurn" : "Windows";
         double speed = speedX;
+        resultEngine = engineName;
+        resultSpeed = speed;
+        resultSwitched = false;
+        resultBytes = isoBytes;
+        resultDisc = BlankMediaType;
+        resultOneX = OneX;
+        summaryCopied = false;
         LogService.Write($"{DriveLetter}:", $"Burn started: {path} -> {BlankMediaType} with {engineName} (speed: {SpeedLog}, verify: {(verify ? "yes" : "no")}, delete ISO after: {(delete ? "yes" : "no")})");
         var reporter = new Progress<BurnEngine.Progress>(p => InvokeAsync(() =>
         {
             progress = p;
             // Our own writer handed over to another program: stopping that one isn't harmless.
-            if (p.Phase.StartsWith("Switching to")) runningDirect = false;
+            if (p.Phase.StartsWith("Switching to")) { runningDirect = false; resultSwitched = true; }
             StateHasChanged();
         }));
         BurnEngine.Result r;
@@ -575,10 +641,11 @@ else if (state == State.Done && result is not null)
         if (healthCheck && r.Burned && r.Verified != false && !cts.IsCancellationRequested)
         {
             health = await BurnService.HealthCheckAfterBurnAsync(DriveLetter, title, DriveModel, reporter, cts.Token);
-            if (health is not null) r.Message += " " + BurnService.HealthLine(health);
+            // Beta 5: shown on its own line of the summary card (not added to the message).
         }
 
         result = r;
+        resultTime = DateTime.Now;
         state = State.Done;
         cts.Dispose();
         cts = null;
@@ -632,5 +699,5 @@ else if (state == State.Done && result is not null)
 
     // Never cancel a burn just because the screen was redrawn; the burn
     // carries on in the background and the updater won't interrupt it.
-    public void Dispose() { }
+    public void Dispose() { disposed = true; }
 }

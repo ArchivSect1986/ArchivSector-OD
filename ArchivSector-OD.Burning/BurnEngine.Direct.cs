@@ -183,8 +183,35 @@ namespace ArchivSector_OD.Burning
                     startLba = 0;
                 }
 
-                // The speed asked for (0 = the fastest the drive offers, set above).
+                // Beta 5: first the drive's own speeds back (SET STREAMING
+                // "restore defaults"), so nothing another program left set
+                // (MakeMKV's reading speeds, say) holds the burn back; then
+                // the speed asked for (0 = the fastest the drive offers).
+                FullDriveSpeed(drive);
                 SetDirectWriteSpeed(drive, profile, speedX, startLba + isoSectors + padSectors - 1, log);
+                // Beta 5: what the drive actually set (it may round or ignore the request).
+                var effective = ReadWriteSpeed(drive, profile);
+                if (effective is not null)
+                {
+                    r.DriveSpeed = effective;
+                    log?.Invoke($"Direct write: the drive set its write speed to {effective}" + (speedX > 0 ? $" (asked for {SpeedText(speedX)})" : " (fastest asked for)"));
+                }
+
+                // Beta 5: calibrate the laser before the first write, as
+                // ImgBurn does ("Performing OPC"). Left to itself, a drive
+                // does it on the first write, and on a dual-layer BD-R that
+                // can take over a minute, longer than the write was given.
+                if (!isCd && !CalibrateLaser(drive, log))
+                {
+                    // The drive stopped answering altogether: writing would
+                    // only hang the same way. Nothing has been written.
+                    r.DiscUntouched = true;
+                    r.NoFallback = true;   // another program would hang on the drive too
+                    r.Message = $"The drive stopped answering while getting ready to write (no reply for 5 minutes). Nothing was written: the {discName} is still blank. "
+                        + "Eject it and put it back in, or restart the PC (a drive just used by MakeMKV in LibreDrive mode may need that before it writes again), then try again, or use another writer.";
+                    log?.Invoke("Direct write: " + r.Message);
+                    return;
+                }
 
                 // 4. Write.
                 r.DiscUntouched = false;
@@ -264,10 +291,13 @@ namespace ArchivSector_OD.Burning
                 // Beta 4: the tray is cycled first (like ImgBurn), so the disc is read fresh.
                 if (verify && !ct.IsCancellationRequested && !CycleTray(drive, progress, ct, log, "Direct write"))
                     verify = false;
+                // Beta 5: what a burned DVD+R / DVD+R DL tells players it is (its book type).
+                if (discName.StartsWith("DVD+R", StringComparison.Ordinal) && ReadDvdLayout(drive, 0x00) is { } layout)
+                    log?.Invoke($"Direct write: the disc's book type is {layout.BookName}" + (layout.L0Sectors > 0 ? $"; layer 0 holds {layout.L0Sectors:N0} sectors" : ""));
                 if (verify && !ct.IsCancellationRequested)
                 {
                     var vclock = Stopwatch.StartNew();
-                    DirectVerify(drive, isoPath, startLba, isoSectors, progress, ct, r);
+                    DirectVerify(drive, isoPath, startLba, isoSectors, progress, ct, r, log);
                     r.VerifyTime = vclock.Elapsed;
                     log?.Invoke(r.Verified == true
                         ? $"Direct write: verified, every sector matches ({r.VerifyTime:hh\\:mm\\:ss})"
@@ -922,6 +952,29 @@ namespace ArchivSector_OD.Burning
         // WriteRefusedAtStart if the drive refused the very first write
         // ("illegal request"), so nothing was written.
         private const long WriteRefusedAtStart = -2;
+        // SEND OPC INFORMATION with DoOpc: the drive calibrates its laser for
+        // this disc now. Some drives say no (they calibrate on the first
+        // write instead), which is fine. Up to 5 minutes.
+        // False: the drive didn't answer at all (Windows gave up on it), so
+        // it's stuck and writing would hang the same way.
+        private static bool CalibrateLaser(ScsiDrive drive, Action<string>? log)
+        {
+            try
+            {
+                var sw = Stopwatch.StartNew();
+                var rep = drive.Command(new byte[] { 0x54, 0x01, 0, 0, 0, 0, 0, 0, 0, 0 }, 300);
+                if (rep.Ok) log?.Invoke($"Direct write: laser calibrated for this disc (OPC) in {sw.Elapsed.TotalSeconds:0.0} s");
+                else if (rep.Win32Error != 0)
+                {
+                    log?.Invoke($"Direct write: the drive didn't answer the laser calibration ({rep.Describe()} after {sw.Elapsed.TotalSeconds:0} s)");
+                    return false;
+                }
+                else log?.Invoke("Direct write: the drive calibrates its laser by itself on the first write (" + rep.Describe() + ")");
+            }
+            catch { /* calibration is optional */ }
+            return true;
+        }
+
         private static long WriteSectors(ScsiDrive drive, string isoPath, long startLba, long isoSectors, long padSectors, IProgress<Progress>? progress,
             CancellationToken ct, Result r, Action<string>? log, string afterFailure)
         {
@@ -1016,7 +1069,10 @@ namespace ArchivSector_OD.Burning
                     // A drive that's busy (buffer full, or still calibrating the laser /
                     // recording a DVD-R's reservation before the first data, which
                     // can take a minute or more) is asked again for up to 3 minutes.
-                    var rep = RetryWhileBusyFor(() => drive.Write(cdb, data, 60), TimeSpan.FromMinutes(3), 50);
+                    // Beta 5: the first write gets 5 minutes (the drive may still be
+                    // calibrating, a dual-layer BD-R especially); the rest 60 seconds.
+                    int writeTimeout = done == 0 ? 300 : 60;
+                    var rep = RetryWhileBusyFor(() => drive.Write(cdb, data, writeTimeout), TimeSpan.FromMinutes(3), 50);
                     if (!free.IsAddingCompleted) free.Add(item.Buf);
                     if (!rep.Ok)
                     {
@@ -1099,35 +1155,26 @@ namespace ArchivSector_OD.Burning
             return rep;
         }
 
-        private static void DirectVerify(ScsiDrive drive, string isoPath, long startLba, long isoSectors, IProgress<Progress>? progress, CancellationToken ct, Result r)
+        // The verify after burning. Beta 5: the same sector check as Verify
+        // disc (CheckChunk), so both count unreadable and different sectors
+        // the same way and list them, and it stops early on a hopeless disc.
+        private static void DirectVerify(ScsiDrive drive, string isoPath, long startLba, long isoSectors, IProgress<Progress>? progress, CancellationToken ct, Result r, Action<string>? log = null)
         {
             var disc = new byte[DirectChunkSectors * Sector];
             var file = new byte[DirectChunkSectors * Sector];
-            long lba = 0, mismatched = 0;
+            long lba = 0;
+            var check = new IsoCheck();
             var clock = Stopwatch.StartNew();
             var lastReport = TimeSpan.Zero;
             var window = new Queue<(TimeSpan T, long Lba)>();
             using var fs = new FileStream(isoPath, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.SequentialScan);
-            while (lba < isoSectors)
+            bool goOn = true;
+            while (lba < isoSectors && goOn)
             {
                 if (ct.IsCancellationRequested) { r.Cancelled = true; r.Verified = null; return; }
                 int n = (int)Math.Min(DirectChunkSectors, isoSectors - lba);
-                int bytes = n * Sector;
-                ReadFully(fs, file, bytes);
-                var target = bytes == disc.Length ? disc : new byte[bytes];
-                long at = startLba + lba;
-                var cdb = new byte[] { 0x28, 0, (byte)(at >> 24), (byte)(at >> 16), (byte)(at >> 8), (byte)at, 0, (byte)(n >> 8), (byte)n, 0 };
-                var rep = drive.Read(cdb, target, 60);
-                for (int tries = 0; !rep.Ok && rep.IsTryAgain && tries < 100; tries++) { Thread.Sleep(50); rep = drive.Read(cdb, target, 60); }
-                if (!rep.Ok)
-                {
-                    mismatched += n;   // unreadable counts as not matching
-                }
-                else
-                {
-                    for (int s = 0; s < n; s++)
-                        if (!target.AsSpan(s * Sector, Sector).SequenceEqual(file.AsSpan(s * Sector, Sector))) mismatched++;
-                }
+                ReadFully(fs, file, n * Sector);
+                goOn = CheckChunk(drive, startLba + lba, lba, n, file, disc, check, ct);
                 lba += n;
                 if (clock.Elapsed - lastReport > TimeSpan.FromMilliseconds(250) || lba >= isoSectors)
                 {
@@ -1149,8 +1196,21 @@ namespace ArchivSector_OD.Burning
                     });
                 }
             }
-            r.MismatchedSectors = mismatched;
-            r.Verified = mismatched == 0;
+            check.Finish();
+            r.MismatchedSectors = check.Bad;
+            r.DifferentSectors = check.Different;
+            r.UnreadableSectors = check.Unreadable;
+            r.BadRanges = check.Ranges;
+            r.Verified = check.Bad == 0 && check.StoppedEarly is null;
+            if (r.Verified == false)
+            {
+                r.Message = check.StoppedEarly is not null
+                    ? $"Burned, but the check stopped early at {100.0 * lba / isoSectors:0.0}%: {check.StoppedEarly}."
+                    : $"Burned, but {check.Bad:N0} sector(s) on the disc don't match the ISO ({check.Different:N0} differ, {check.Unreadable:N0} can't be read). Don't rely on this disc.";
+                if (BdLayerChangeHint(check.FirstBad) is { } layerHint) r.Message += layerHint;
+                log?.Invoke($"Direct write: {check.Different:N0} sector(s) differ and {check.Unreadable:N0} can't be read" + (check.StoppedEarly is not null ? " (the check stopped early)" : ""));
+                if (check.Ranges.Count > 0) log?.Invoke("Direct write: problem sectors at " + check.RangesText());
+            }
         }
 
         // TEST UNIT READY until the drive is ready (it may still be spinning up).

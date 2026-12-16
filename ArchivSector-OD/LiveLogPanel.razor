@@ -4,10 +4,11 @@
    Newest line at the bottom. The list keeps following new lines while
    it's scrolled to the bottom, and stays put when scrolled up to read
    (the box is laid out bottom-up, so the browser does this by itself).
+   A long message wraps at the box's edge, lined up under itself.
    The box is short (about 8 lines) and can be dragged taller by its
    bottom-right corner.
    Filter by drive; Copy puts what's shown on the clipboard; Clear only
-   empties this box. Errors are red, warnings amber, a passed verify
+   empties this box. ⧉ Pop out opens it in its own window. Errors are red, warnings amber, a passed verify
    green, in the theme's own colours. *@
 
 @implements IDisposable
@@ -22,6 +23,7 @@
             <button class="shortcut-btn" style="@ChipStyle(s)" @onclick="() => filter = s">@s</button>
         }
         <span style="flex: 1;"></span>
+        <button class="shortcut-btn" @onclick="PopOut" title="Opens the live log in its own window, to watch it from another tab, over other programs or on a second monitor">⧉ Pop out</button>
         <button class="shortcut-btn" @onclick="Copy" title="Copies the lines shown (with the drive filter) to the clipboard">@(copied ? "✓ Copied" : "📋 Copy")</button>
         <button class="shortcut-btn" @onclick="LogService.OpenToday" title="Opens today's log file, in easy-to-read blocks">📄 Open log</button>
         <button class="shortcut-btn" @onclick="Clear" title="Empties this box only. The log file keeps everything.">🗑 Clear</button>
@@ -38,17 +40,26 @@
             {
                 var line = l;
                 var parts = line.Text.Split('\n');
-                @* One line per entry: the row itself doesn't keep line breaks (only an opened report below does). *@
-                <div style="color: @Colour(line); overflow-wrap: anywhere;"><span style="opacity: 0.8;">@line.Level @line.Time.ToString("HH:mm:ss")</span>&nbsp; <span style="display: inline-block; min-width: 2.6em; color: var(--text-muted);">@line.Source</span> @parts[0].TrimEnd('\r')
-                    @if (parts.Length > 1)
-                    {
-                        bool open = expanded.Contains(line.Id);
-                        <span style="cursor: pointer; color: var(--text-muted);" @onclick="() => Toggle(line.Id)">@(open ? " ▾ hide" : $" ▸ {parts.Length - 1} more lines")</span>
-                        @if (open)
+                bool open = expanded.Contains(line.Id);
+                string first = parts[0].TrimEnd('\r');
+                @* The level, time and drive on the left; the message beside them wraps
+                   at the box's edge and carries on under itself, never under the time,
+                   so a long message is read in full and the columns stay lined up.
+                   A report's extra lines show when it's opened. *@
+                <div style="display: flex; color: @Colour(line);">
+                    <span style="flex: none; white-space: nowrap; opacity: 0.8;">@line.Level @line.Time.ToString("HH:mm:ss")&nbsp;&nbsp;</span>
+                    <span style="flex: none; width: 3.4em; white-space: nowrap; color: var(--text-muted);">@line.Source</span>
+                    <span style="flex: 1; min-width: 0; overflow-wrap: anywhere;">
+                        @first
+                        @if (parts.Length > 1)
                         {
-                            <div style="color: var(--text-muted); padding-left: 2em; white-space: pre-wrap;">@string.Join("\n", parts.Skip(1).Select(p => p.TrimEnd('\r')))</div>
+                            <span style="cursor: pointer; color: var(--text-muted);" @onclick="() => Toggle(line.Id)">@(open ? " ▾ hide" : $" ▸ {parts.Length - 1} more lines")</span>
+                            @if (open)
+                            {
+                                <div style="color: var(--text-muted); white-space: pre-wrap;">@string.Join("\n", parts.Skip(1).Select(p => p.TrimEnd('\r')))</div>
+                            }
                         }
-                    }
+                    </span>
                 </div>
             }
         </div>
@@ -105,6 +116,12 @@
             ? "font-size: 12px; padding: 2px 10px; border-color: var(--accent, var(--success)); font-weight: 600;"
             : "font-size: 12px; padding: 2px 10px; opacity: 0.75;";
 
+    // Beta 5: the same live log in its own window (LiveLogWindow).
+    private void PopOut()
+    {
+        try { LiveLogWindow.ShowWindow(); } catch { }
+    }
+
     private void Toggle(long id)
     {
         if (!expanded.Remove(id)) expanded.Add(id);
@@ -119,7 +136,7 @@
 
     private async Task Copy()
     {
-        var text = string.Join(Environment.NewLine, Shown.Select(l => $"{l.Level} {l.Time:HH:mm:ss} [{l.Source}] {l.Text.Replace("\n", Environment.NewLine)}"));
+        var text = string.Join(Environment.NewLine, Shown.Select(l => $"{l.Level} {l.Time:HH:mm:ss} [{l.Source}] {l.Text.Replace("\r", "").Replace("\n", Environment.NewLine)}"));
         try { System.Windows.Clipboard.SetText(text.Length == 0 ? " " : text); } catch { return; }
         copied = true;
         StateHasChanged();

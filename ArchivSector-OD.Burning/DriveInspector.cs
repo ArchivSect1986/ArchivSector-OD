@@ -223,7 +223,15 @@ namespace ArchivSector_OD.Burning
                 r = drive.Read(new byte[] { 0x52, 0x01, (byte)(track >> 24), (byte)(track >> 16), (byte)(track >> 8), (byte)track, 0, 0, 48, 0 }, ti, 10);
                 long free = r.Ok ? BE32(ti, 16) : 0;
                 if (free > 0)
+                {
                     disc.Add("Free space", $"{free:N0} sectors = {free * 2048:N0} bytes ({Gb(free * 2048)})");
+                    // Beta 5: a blank Blu-ray reports the same disc type whatever
+                    // its layers (a BD-R DL says "BD-R"), so say how many from
+                    // its size: one layer holds about 25 GB (12,219,392 sectors).
+                    if (blank && family == "BD")
+                        disc.Add("Layers", free > 55_000_000 ? "4 (BDXL, 128 GB)" : free > 26_000_000 ? "3 (BDXL, 100 GB)"
+                            : free > 13_000_000 ? "2 (dual layer, 50 GB)" : "1 (single layer, 25 GB)");
+                }
                 else if (!r.Ok)
                     rep.Notes.Add("Free space (READ TRACK INFORMATION): " + r.Describe());
             }
@@ -265,6 +273,29 @@ namespace ArchivSector_OD.Burning
                     if (block == 0) block = 2048;
                     disc.Add("Recorded size", $"{sectors:N0} sectors = {sectors * block:N0} bytes ({Gb(sectors * block)})");
                 }
+            }
+
+            // Beta 5: a written DVD's book type (what it tells players it is:
+            // a burned DVD+R can say DVD-ROM), layer 0's size on a dual-layer
+            // disc, and whether a DVD+R DL was burned with its capacity raised.
+            if (!blank && family is "DVD" or "DVD+")
+            {
+                var layout = BurnEngine.ReadDvdLayout(drive, 0x00);
+                if (layout is not null)
+                {
+                    string media = ProfileName(rep.CurrentProfile) ?? "DVD";
+                    disc.Add("Book type", layout.BookName == media || media.StartsWith(layout.BookName + " ")
+                        ? layout.BookName
+                        : $"{layout.BookName} (set when it was burned; the disc is a {media})");
+                    if (layout.Layers > 1 && layout.L0Sectors > 0)
+                    {
+                        string l0 = $"{layout.L0Sectors:N0} sectors";
+                        if (family == "DVD+" && BurnEngine.IsOverburnedDvd(drive, out long recL0, out long blankL0))
+                            l0 += $" (raised: the blank was made for {blankL0:N0}, so it was burned with its capacity raised, e.g. an Xbox 360 XGD3 game)";
+                        disc.Add("Layer 0", l0);
+                    }
+                }
+                else rep.Notes.Add("Book type (READ DISC STRUCTURE 00h): the drive didn't say");
             }
 
             // Maker code
@@ -345,13 +376,24 @@ namespace ArchivSector_OD.Burning
                     long len = Math.Min(BE32(perf, 0) + 4, perf.Length);
                     double oneX = family switch { "CD" => 176.4, "BD" => 4495.5, _ => 1385.0 };
                     var speeds = new SortedSet<double>();
+                    var details = new List<string>();
                     for (int off = 8; off + 16 <= len; off += 16)
                     {
                         long kbs = BE32(perf, off + 12);
                         if (kbs > 0) speeds.Add(Math.Round(kbs / oneX, 1));
+                        // Beta 5: each entry as the drive gives it: CAV (rising
+                        // across the disc, "up to") or not, and how far it applies.
+                        if (kbs > 0)
+                        {
+                            int wrc = (perf[off] >> 3) & 3;
+                            long end = BE32(perf, off + 4);
+                            details.Add($"{Math.Round(kbs / oneX, 1):0.#}x {(wrc == 1 ? "CAV (rises to it at the outer edge)" : "steady")}");
+                        }
                     }
                     if (speeds.Count > 0)
                         disc.Add("Write speeds", string.Join(", ", speeds.Reverse().Select(x => $"{x:0.#}x")));
+                    if (details.Count > 0)
+                        disc.Add("Speed details", string.Join("; ", details));
                 }
                 else rep.Notes.Add("Write speeds (GET PERFORMANCE): " + r.Describe());
             }

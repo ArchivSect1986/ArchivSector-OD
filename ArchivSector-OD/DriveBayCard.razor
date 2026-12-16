@@ -1,4 +1,4 @@
-﻿@* One drive bay card. Blu-ray/4K and DVD Movie Disc both open a
+@* One drive bay card. Blu-ray/4K and DVD Movie Disc both open a
    mode-choice popup; Movie-Only MKV is disc-agnostic; DVD's popup has
    three real options (MakeMKV backup, Redumper raw ISO, Movie-Only).
    Every mode button is gated by the real detected disc Category. A
@@ -64,15 +64,193 @@
    that landed in Games\General_Games into Games\<console>.
 
    Blu-ray Full Backup has an automatic ImgBurn stage 2 when ImgBurn
-   is available. DVD's raw ISO dump falls back to ImgBurn when
-   Redumper isn't found. *@
+   is available. DVD's raw ISO dump falls back to ArchivSector-OD's
+   own reader when Redumper isn't found. *@
 
 @implements IDisposable
 @using System.Threading.Tasks
 @using System.IO
 @using System.Diagnostics
 
-<div class="bay-card">
+<div class="bay-card @(BayStyle == "faceplate" ? "faceplate" : BayStyle == "card" ? "card" : "")">
+    @if (BayStyle == "faceplate")
+    {
+        <div class="fp-head">
+            <div class="fp-top">
+                <div class="bay-art-tile fp-art">
+                    @if (coverDataUri is not null)
+                    {
+                        <img src="@coverDataUri" alt="Cover art" />
+                    }
+                    else if (Category == DiscCategory.Game)
+                    {
+                        <span class="bay-art-icon">🎮</span><span>Game</span>
+                    }
+                    else if (Category == DiscCategory.BluRay || Category == DiscCategory.Dvd)
+                    {
+                        <span class="bay-art-icon">🎬</span><span>Movie</span>
+                    }
+                    else if (Category == DiscCategory.Audio)
+                    {
+                        <span class="bay-art-icon">🎵</span><span>Album</span>
+                    }
+                    else
+                    {
+                        <span class="bay-art-icon">💿</span><span>@(MediaPresent ? "Disc" : "No disc")</span>
+                    }
+                </div>
+                <div class="fp-right">
+                    <div class="fp-idrow">
+                        <span class="fp-letter">@DriveLetter:</span>
+                        @if (!string.IsNullOrEmpty(DriveModel))
+                        {
+                            <span class="fp-model" title="@DriveModel">@HistoryService.TidyDriveModel(DriveModel)</span>
+                        }
+                    </div>
+                    <div class="fp-term">
+                        @if (!MediaPresent)
+                        {
+                            <div class="t-empty">NO DISC · INSERT ONE</div>
+                        }
+                        else
+                        {
+                            <div class="t-title @(isRunning ? "run" : "")" title="@VolumeTitle">@(string.IsNullOrWhiteSpace(VolumeTitle) ? "DISC DETECTED" : VolumeTitle)</div>
+                            <div class="t-info">@FormatLabel@(!string.IsNullOrEmpty(CapacityLabel) ? " · " + CapacityLabel : "")</div>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="fp-stat"><span class="fp-dot @(isRunning ? "run" : MediaPresent ? "on" : "")"></span>@StatusText</div>
+            @if (MediaPresent && (Category == DiscCategory.BluRay || Category == DiscCategory.Dvd || Category == DiscCategory.Game || Category == DiscCategory.Audio))
+            {
+                <div class="fp-artrow">
+                    <button class="bay-btn tray-btn" style="width: auto;" @onclick="FetchMetadata">🎨 Fetch Metadata &amp; Artwork</button>
+                    @if (!hasCachedCover && artVersionsFound > 1)
+                    {
+                        <span class="tray-message" style="color: var(--warning, #f5b84d); cursor: pointer; text-decoration: underline;"
+                              @onclick="FetchMetadata" title="Several films share this title -- choose the one on this disc">
+                            ⚠ @artVersionsFound versions found — pick one
+                        </span>
+                    }
+                    @if (hasCachedCover && cachedArt?.Metadata is not null)
+                    {
+                        <span class="tray-message" style="color: var(--success); cursor: pointer;"
+                              @onclick="OpenArtCacheFolder" title="Click to open cached artwork folder">
+                            ✓ Cached: @CoverTitle(cachedArt.Metadata) (@cachedArt.Metadata.Source)
+                        </span>
+                        @if (!string.IsNullOrWhiteSpace(cachedArt.Metadata.Detail))
+                        {
+                            <span class="tray-message" style="cursor: pointer; text-decoration: underline;"
+                                  @onclick="() => showMetadataDetails = !showMetadataDetails">
+                                @(showMetadataDetails ? "▾ Hide details" : "▸ Show details")
+                            </span>
+                        }
+                    }
+                </div>
+                @if (showMetadataDetails && cachedArt?.Metadata is not null && !string.IsNullOrWhiteSpace(cachedArt.Metadata.Detail))
+                {
+                    <p class="bay-subtitle" style="margin: 0; max-width: 100%;">@cachedArt.Metadata.Detail</p>
+                }
+            }
+        </div>
+    }
+    @if (BayStyle == "card")
+    {
+        <div class="cd-head">
+            <div class="cd-top">
+                <div class="bay-art-tile cd-art">
+                    @if (coverDataUri is not null)
+                    {
+                        <img src="@coverDataUri" alt="Cover art" />
+                    }
+                    else if (Category == DiscCategory.Game)
+                    {
+                        <span class="bay-art-icon">🎮</span><span>Game</span>
+                    }
+                    else if (Category == DiscCategory.BluRay || Category == DiscCategory.Dvd)
+                    {
+                        <span class="bay-art-icon">🎬</span><span>Movie</span>
+                    }
+                    else if (Category == DiscCategory.Audio)
+                    {
+                        <span class="bay-art-icon">🎵</span><span>Album</span>
+                    }
+                    else
+                    {
+                        <span class="bay-art-icon">💿</span><span>@(MediaPresent ? "Disc" : "No disc")</span>
+                    }
+                </div>
+                <div class="cd-right">
+                    <div class="cd-idrow">
+                        <span class="cd-letter">@DriveLetter:</span>
+                        @if (!string.IsNullOrEmpty(DriveModel))
+                        {
+                            <span class="cd-model" title="@DriveModel">@HistoryService.TidyDriveModel(DriveModel)</span>
+                        }
+                    </div>
+                    <div class="cd-term">
+                        @if (!MediaPresent)
+                        {
+                            <div class="t-empty">NO DISC · INSERT ONE TO START</div>
+                        }
+                        else
+                        {
+                            <div class="t-title @(isRunning ? "run" : "")" title="@VolumeTitle">@(string.IsNullOrWhiteSpace(VolumeTitle) ? "DISC DETECTED" : VolumeTitle)</div>
+                            <div class="t-info">@FormatLabel@(!string.IsNullOrEmpty(CapacityLabel) ? " · " + CapacityLabel : "")</div>
+                        }
+                    </div>
+                </div>
+            </div>
+            <div class="cd-acts">
+                <button class="bay-btn bd @(selectedMode == "Blu-ray / 4K UHD" ? "selected" : "")"
+                        disabled="@(Category != DiscCategory.BluRay || healthRunning)"
+                        title="@(Category != DiscCategory.BluRay ? "Insert a Blu-ray/4K disc to enable this" : "")"
+                        @onclick='() => OpenModeDialog("bd")'>🎬 Blu-ray / 4K</button>
+                <button class="bay-btn dvd @(selectedMode == "DVD Movie Disc" ? "selected" : "")"
+                        disabled="@(Category != DiscCategory.Dvd || healthRunning)"
+                        title="@(Category != DiscCategory.Dvd ? "Insert a DVD to enable this" : "")"
+                        @onclick='() => OpenModeDialog("dvd")'>📀 DVD</button>
+                <button class="bay-btn game @(selectedMode == "Game Disc" ? "selected" : "")"
+                        disabled="@(!CanRawDump || healthRunning)"
+                        title="@(!CanRawDump ? "Insert a game or data disc to enable this" : Category == DiscCategory.Unknown ? "Unrecognized disc (e.g. a PC game) -- dumps a raw image with Redumper" : "")"
+                        @onclick='() => StartGated(() => RunRedumperDump("Game", "Game Disc", "Games"))'>🎮 Game</button>
+            </div>
+            <div class="cd-stat"><span class="cd-dot @(isRunning ? "run" : MediaPresent ? "on" : "")"></span>@StatusText</div>
+            @if (MediaPresent && (Category == DiscCategory.BluRay || Category == DiscCategory.Dvd || Category == DiscCategory.Game || Category == DiscCategory.Audio))
+            {
+                <div class="fp-artrow">
+                    <button class="bay-btn tray-btn" style="width: auto;" @onclick="FetchMetadata">🎨 Fetch Metadata &amp; Artwork</button>
+                    @if (!hasCachedCover && artVersionsFound > 1)
+                    {
+                        <span class="tray-message" style="color: var(--warning, #f5b84d); cursor: pointer; text-decoration: underline;"
+                              @onclick="FetchMetadata" title="Several films share this title -- choose the one on this disc">
+                            ⚠ @artVersionsFound versions found — pick one
+                        </span>
+                    }
+                    @if (hasCachedCover && cachedArt?.Metadata is not null)
+                    {
+                        <span class="tray-message" style="color: var(--success); cursor: pointer;"
+                              @onclick="OpenArtCacheFolder" title="Click to open cached artwork folder">
+                            ✓ Cached: @CoverTitle(cachedArt.Metadata) (@cachedArt.Metadata.Source)
+                        </span>
+                        @if (!string.IsNullOrWhiteSpace(cachedArt.Metadata.Detail))
+                        {
+                            <span class="tray-message" style="cursor: pointer; text-decoration: underline;"
+                                  @onclick="() => showMetadataDetails = !showMetadataDetails">
+                                @(showMetadataDetails ? "▾ Hide details" : "▸ Show details")
+                            </span>
+                        }
+                    }
+                </div>
+                @if (showMetadataDetails && cachedArt?.Metadata is not null && !string.IsNullOrWhiteSpace(cachedArt.Metadata.Detail))
+                {
+                    <p class="bay-subtitle" style="margin: 0; max-width: 100%;">@cachedArt.Metadata.Detail</p>
+                }
+            }
+        </div>
+    }
+    @if (BayStyle == "classic")
+    {
     @if (isEditingLabel)
     {
         <input class="label-input" @bind="labelDraft" @bind:event="oninput"
@@ -146,23 +324,37 @@
         </p>
     }
 
-    @if (MediaPresent && (Category == DiscCategory.BluRay || Category == DiscCategory.Dvd || Category == DiscCategory.Game))
+    @if (MediaPresent && (Category == DiscCategory.BluRay || Category == DiscCategory.Dvd || Category == DiscCategory.Game || Category == DiscCategory.Audio))
     {
-        <div style="display: flex; align-items: flex-start; gap: 10px; margin-bottom: 4px; flex-wrap: wrap;">
-            @if (coverDataUri is not null)
-            {
-                <img src="@coverDataUri" alt="Cover art"
-                     style="width: 50px; height: 70px; object-fit: cover; border-radius: 4px; border: 1px solid var(--border); flex: 0 0 auto;" />
-            }
-            <div style="display: flex; flex-direction: column; gap: 6px;">
+        <div class="bay-art">
+            <div class="bay-art-tile">
+                @if (coverDataUri is not null)
+                {
+                    <img src="@coverDataUri" alt="Cover art" />
+                }
+                else
+                {
+                    <span class="bay-art-icon">@(Category == DiscCategory.Game ? "🎮" : Category == DiscCategory.Audio ? "🎵" : "🎬")</span>
+                    <span>@(Category == DiscCategory.Game ? "Game box art" : Category == DiscCategory.Audio ? "Album cover" : "Movie poster")</span>
+                    <span style="opacity: 0.7;">@(Category == DiscCategory.Game ? "RAWG" : Category == DiscCategory.Audio ? "iTunes" : "TMDB")</span>
+                }
+            </div>
+            <div class="bay-art-info">
                 <button class="bay-btn tray-btn" style="width: auto;" @onclick="FetchMetadata">
                     🎨 Fetch Metadata &amp; Artwork
                 </button>
+                @if (!hasCachedCover && artVersionsFound > 1)
+                {
+                    <span class="tray-message" style="color: var(--warning, #f5b84d); cursor: pointer; text-decoration: underline;"
+                          @onclick="FetchMetadata" title="Several films share this title -- choose the one on this disc">
+                        ⚠ @artVersionsFound versions found — pick one
+                    </span>
+                }
                 @if (hasCachedCover && cachedArt?.Metadata is not null)
                 {
                     <span class="tray-message" style="color: var(--success); cursor: pointer;"
                           @onclick="OpenArtCacheFolder" title="Click to open cached artwork folder">
-                        ✓ Cached: @cachedArt.Metadata.Title (@cachedArt.Metadata.Source)
+                        ✓ Cached: @CoverTitle(cachedArt.Metadata) (@cachedArt.Metadata.Source)
                     </span>
                     @if (!string.IsNullOrWhiteSpace(cachedArt.Metadata.Detail))
                     {
@@ -170,14 +362,17 @@
                               @onclick="() => showMetadataDetails = !showMetadataDetails">
                             @(showMetadataDetails ? "▾ Hide details" : "▸ Show details")
                         </span>
+                        @* beta 6: the detail sits in the info column, right under the
+                           toggle, instead of full-width below the poster. *@
+                        @if (showMetadataDetails)
+                        {
+                            <p class="bay-subtitle" style="margin: 2px 0 0;">@cachedArt.Metadata.Detail</p>
+                        }
                     }
                 }
             </div>
         </div>
-        @if (showMetadataDetails && cachedArt?.Metadata is not null && !string.IsNullOrWhiteSpace(cachedArt.Metadata.Detail))
-        {
-            <p class="bay-subtitle" style="margin: 0 0 8px; max-width: 100%;">@cachedArt.Metadata.Detail</p>
-        }
+    }
     }
 
     @if (CanRawDump || lastGameFolder is not null)
@@ -255,6 +450,8 @@
         </button>
     </div>
 
+    @if (BayStyle != "card")
+    {
     <div class="bay-actions">
         <button class="bay-btn bd @(selectedMode == "Blu-ray / 4K UHD" ? "selected" : "")"
                 disabled="@(Category != DiscCategory.BluRay || healthRunning)"
@@ -275,6 +472,7 @@
             🎮 Game Disc / Raw ISO (Redumper)
         </button>
     </div>
+    }
 
     <div class="bay-status">
         <span>
@@ -398,7 +596,11 @@
             <div class="progress-fill" style="width: @(progressPercent?.ToString() ?? "0")%"></div>
         </div>
         <p class="bay-subtitle" style="margin-top: 4px;">
-            @if (progressPercent is null)
+            @if (runningKind == "srt")
+            {
+                <text>@srtProgressText</text>
+            }
+            else if (progressPercent is null)
             {
                 <text>Working… (no live progress available for this step)</text>
             }
@@ -408,9 +610,18 @@
             }
             else if (runningKind == "makemkv")
             {
-                <text>@FormatGb(writtenBytes) / @FormatGb(targetBytes) (@progressPercent%)</text>
+                <text>@FormatGb(writtenBytes) / @FormatGb(targetBytes) (@progressPercent%)@RipTiming</text>
+            }
+            else if (runningKind == "iso")
+            {
+                <text>@isoProgressText</text>
             }
         </p>
+        @if (runningKind == "makemkv" && currentFile is not null)
+        {
+            @* Beta 6: the file a Full Backup is copying right now. *@
+            <p class="bay-subtitle" style="margin-top: 2px; overflow-wrap: anywhere;">📄 Copying @currentFile · @FormatGb(currentFileBytes)</p>
+        }
         <button class="bay-btn cancel-btn" @onclick="CancelRun">✖ Cancel</button>
     }
     else if (lastAction is not null && !showModeDialog && !healthRunning && !burnRunning)
@@ -424,6 +635,62 @@
                 title="Opens TargetFill with this rip's folder, to burn a padded, self-verifying backup copy">
             💿 Make archival backup disc
         </button>
+    }
+
+    @if (LastBurnableIso is string burnIso)
+    {
+        <button class="bay-btn tray-btn" style="margin-top: 6px;" @onclick="() => BurnThisIso(burnIso)"
+                title="Sends this ISO to the Burn tab's queue, ready to burn to a blank disc">
+            🔥 Burn this ISO
+        </button>
+    }
+
+    @* Beta 6: SRT subtitles from the Movie-Only MKV(s), with Subtitle Edit. *@
+    @if (CanMakeSrt)
+    {
+        <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px;">
+            <button class="bay-btn tray-btn" style="width: auto; flex: 1;" @onclick="MakeSrtSubtitles"
+                    title="@(string.Join(", ", movieOnlyMkvs.Select(Path.GetFileName))): reads the MKV's subtitles (pictures on DVD and Blu-ray) with Subtitle Edit's OCR and saves each one as an .srt next to the MKV, then puts them in the MKV as chosen below.">
+                📝 Make SRT subtitles
+            </button>
+            @if (movieOnlyMkvs.Count == 1)
+            {
+                <button class="bay-btn tray-btn" style="width: auto; flex: 1;" @onclick="OpenMkvInSubtitleEdit"
+                        title="Opens the MKV in Subtitle Edit's own window. Its OCR asks about each letter shape it doesn't know: slower, but exact. Save the result as .srt next to the MKV.">
+                    ✍ Exact: open in Subtitle Edit
+                </button>
+            }
+        </div>
+        @* Beta 6: what the MKV keeps afterwards, remembered in the settings. *@
+        <div style="display: flex; gap: 6px; align-items: center; margin-top: 4px; font-size: 12px; color: var(--text-secondary);">
+            <span>Subtitles in the MKV afterwards:</span>
+            <select value="@srtInMkv" @onchange="OnSrtInMkvChanged" disabled="@isRunning" style="font-size: 12px; flex: 1;"
+                    title="What the MKV keeps once the SRTs are made.">
+                <option value="both">Both: SRT + the original (recommended)</option>
+                <option value="srt">SRT only (originals removed)</option>
+                <option value="original">Original only (SRT files beside it)</option>
+            </select>
+        </div>
+        @* Beta 6: the .srt files can be left out once they're in the MKV. With
+           "Original only" they're the only copy, so they're always kept. *@
+        @if (srtInMkv != "original")
+        {
+            <label style="display: flex; gap: 6px; align-items: center; margin-top: 4px; font-size: 12px; color: var(--text-secondary); cursor: pointer;"
+                   title="Untick to keep only the MKV: the .srt files are deleted once their subtitles are safely in it. If adding them to the MKV fails, the .srt files are kept.">
+                <input type="checkbox" checked="@keepSrtFiles" @onchange="OnKeepSrtFilesChanged" disabled="@isRunning" />
+                Also keep the .srt files next to the MKV
+            </label>
+        }
+        @if (srtInMkv == "srt")
+        {
+            <p class="bay-subtitle" style="margin-top: 2px; font-size: 11.5px; color: var(--amber);">
+                ⚠ The original subtitles are the exact copy from the disc. OCR can misread a letter, and once they're removed that can only be undone by ripping the disc again.
+            </p>
+        }
+    }
+    @if (srtMessage is not null && !isRunning)
+    {
+        <p class="bay-subtitle" style="margin-top: 4px; color: @srtColour;">@srtMessage</p>
     }
 
     @* v3.3: burning an ISO to a blank disc. Always mounted so a running
@@ -481,8 +748,8 @@
                 }
                 else
                 {
-                    <button class="modal-btn" @onclick="ManualFullBackup">MakeMKV Decrypted Backup (not a raw sector ISO)</button>
-                    <button class="modal-btn" @onclick='() => StartGated(() => RunRedumperDump("DVD_RawISO", "DVD Raw Sector ISO", "DVD_Movies"))'>Raw Sector ISO Dump (Redumper / ImgBurn)</button>
+                    <button class="modal-btn" @onclick="ManualFullBackup">🔓 Decrypted ISO (via MakeMKV)</button>
+                    <button class="modal-btn" @onclick='() => StartGated(() => RunRedumperDump("DVD_RawISO", "DVD Raw Sector ISO", "DVD_Movies"))'>Raw Sector ISO Dump (Redumper / own reader)</button>
                 }
                 <button class="modal-btn" @onclick="ManualMovieOnly">Movie-Only MKV</button>
                 <button class="modal-btn cancel" @onclick="CloseModeDialog">Cancel</button>
@@ -550,6 +817,9 @@
     private bool libreDriveSeen = false;
 
     private MetadataFetchService.CachedArt? cachedArt = null;
+    // Beta 6: set when the movie auto-fetch finds the same title from several
+    // years (Beauty and the Beast 1991 / 2017) and won't guess between them.
+    private int artVersionsFound = 0;
     private string? coverDataUri = null;
     private bool hasCachedCover => !string.IsNullOrEmpty(cachedArt?.CoverPath);
     private bool showMetadataDetails = false;
@@ -569,6 +839,8 @@
     }
     private string runningLabel = "";
     private string runningKind = "makemkv";
+    private string isoProgressText = "";          // beta 5: the own ISO build's progress line
+    private CancellationTokenSource? isoCts;      // beta 5: Cancel for the own ISO build
     private bool showModeDialog = false;
     private string dialogKind = "bd";
     private bool wasCancelled = false;
@@ -580,6 +852,90 @@
     private RedumperService.DumpResult? redumperResult = null;
     private int selectedTitleSeconds = 0;
     private int movieOnlyCount = 0;   // films extracted in one go (beta 4: a disc with more than one film)
+    private List<string> movieOnlyMkvs = new();   // beta 6: the finished MKVs of the last Movie-Only, for SRT subtitles
+    private string? srtMessage;
+    private string srtColour = "var(--text-secondary)";
+    private string srtProgressText = "";
+    // Beta 6: live progress while Subtitle Edit reads a track, so a long OCR
+    // doesn't look frozen: the track, how many subtitles it holds, the time so
+    // far, and the time left (from Subtitle Edit's own count when it prints
+    // one, otherwise from how long the tracks before it took).
+    private string srtWhich = "";
+    private SubtitleEditService.TrackStart? srtTrack;
+    private DateTime srtTrackStarted;
+    private double? srtFraction;
+    private bool srtTicking;
+    private static double? srtSecondsPerSubtitle;   // learned this session, from finished tracks
+    private string srtInMkv = NormalizeSrtChoice(ConfigService.Load().SrtInMkv);
+
+    private bool keepSrtFiles = ConfigService.Load().KeepSrtFiles;
+
+    private static string NormalizeSrtChoice(string? v) => v is "srt" or "original" ? v : "both";
+
+    private void OnKeepSrtFilesChanged(ChangeEventArgs e)
+    {
+        keepSrtFiles = e.Value is bool on ? on : string.Equals(e.Value?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
+        try
+        {
+            var c = ConfigService.Load();
+            c.KeepSrtFiles = keepSrtFiles;
+            ConfigService.Save(c);
+        }
+        catch { /* the choice still applies to this run */ }
+    }
+
+    private void OnSrtInMkvChanged(ChangeEventArgs e)
+    {
+        srtInMkv = NormalizeSrtChoice(e.Value?.ToString());
+        try
+        {
+            var c = ConfigService.Load();
+            c.SrtInMkv = srtInMkv;
+            ConfigService.Save(c);
+        }
+        catch { /* the choice still applies to this run */ }
+    }
+
+    private void SrtTrackFinished()
+    {
+        if (srtTrack is not { NeedsOcr: true, Subtitles: > 0 } t) return;
+        var secs = (DateTime.Now - srtTrackStarted).TotalSeconds;
+        if (secs < 5) return;
+        double rate = secs / t.Subtitles;
+        srtSecondsPerSubtitle = srtSecondsPerSubtitle is double old ? (old + rate) / 2 : rate;
+    }
+
+    private void UpdateSrtText()
+    {
+        if (srtTrack is not { } t) return;
+        var elapsed = DateTime.Now - srtTrackStarted;
+        var parts = new List<string> { $"track {t.Index} of {t.Count} ({t.Label})" };
+        if (t.Subtitles > 0) parts.Add($"{t.Subtitles:N0} subtitles");
+        string? left = null;
+        if (srtFraction is double f && f > 0.01)
+        {
+            if (t.Subtitles > 0) parts.Add($"{(int)Math.Round(f * t.Subtitles):N0} read ({f:P0})");
+            else parts.Add($"{f:P0}");
+            progressPercent = (int)Math.Round(Math.Min(f, 1) * 100);
+            left = Dur(TimeSpan.FromSeconds(elapsed.TotalSeconds / f - elapsed.TotalSeconds));
+        }
+        else if (t.NeedsOcr && t.Subtitles > 0)
+        {
+            // Subtitle Edit 4 prints no progress, so this is an estimate: the speed
+            // of the tracks finished this session, or about 0.2 s a subtitle (a
+            // 918-subtitle DVD track took about 2 min 50 s in testing) until one has.
+            double rate = srtSecondsPerSubtitle ?? 0.2;
+            var total = rate * t.Subtitles;
+            var remaining = total - elapsed.TotalSeconds;
+            progressPercent = (int)Math.Round(Math.Clamp(elapsed.TotalSeconds / total, 0, 0.97) * 100);
+            left = remaining > 20 ? Dur(TimeSpan.FromSeconds(remaining)) : "nearly done";
+        }
+        else progressPercent = null;
+        parts.Add($"{(int)elapsed.TotalMinutes}:{elapsed.Seconds:D2} so far");
+        if (left is not null) parts.Add(left == "nearly done" ? left : $"about {left} left");
+        else if (t.NeedsOcr) parts.Add("OCR can take a few minutes per track");
+        srtProgressText = srtWhich + string.Join(" · ", parts);
+    }
     private Func<Task>? lastAction = null;
     private string? lastOutputFolder = null;
     private string? trimMessage = null;
@@ -602,6 +958,15 @@
     private int? progressPercent = null;
     private string? progressFolder = null;
     private Timer? progressTimer;
+    // Beta 6: timing for the progress line (elapsed, speed, time left).
+    private DateTime progressStarted;              // when the step started
+    private DateTime? firstWriteAt;                // when the first bytes appeared (MakeMKV scans first)
+    private readonly Queue<(DateTime At, long Bytes)> speedSamples = new();   // the last ~20 s, for the speed shown
+    // Beta 6: Full Backup only -- the file being written right now (the newest
+    // one in the backup folder), shown under the progress line.
+    private bool showCurrentFile;
+    private string? currentFile;
+    private long currentFileBytes;
     private Process? currentProcess = null;
 
     private bool isTrayBusy = false;
@@ -619,6 +984,9 @@
     // after, the Rename button renames the finished folder and files.
     private string gameNameDraft = "";
     private string? cdTextLine;   // v4.0 beta 4: "Album — Artist" from a music CD's CD-Text
+    private string musicAlbum = "", musicArtist = "";   // beta 6: music CD album/artist, for album art
+    private string? musicCacheKey;                       // beta 6: where a music CD's album art is cached
+    private string? audioDiscId;                         // beta 6: a music CD's own ID, from its track list
     private string? gameNameNote = null;
     private string? lastTitleId = null;   // v3.4: an Xbox 360 dump that couldn't be named automatically
     private string? lastGameFolder = null; // folder of the last finished game dump
@@ -639,6 +1007,8 @@
         "BD_ROM", "BDROM", "BD-ROM", "BDVIDEO", "BD_VIDEO", "BLURAY", "BLU-RAY",
         "CD_ROM", "CDROM", "CD-ROM", "VIDEO_TS", "PS4VOLUME", "PS5VOLUME",
         "XBOX360", "XBOX 360", "XBOX", "XBOXONE", "AUDIO CD", "AUDIO_CD", "NO NAME", "NONAME", "UNTITLED", "UNKNOWN",
+        // Beta 6: what the app itself shows for a disc with no name at all.
+        "UNLABELED",
     };
 
     private static bool IsGenericLabel(string? label) =>
@@ -654,6 +1024,110 @@
     // Where to save art: the lookup key, or the label as a last resort
     // (saved, but never auto-loaded for another disc).
     private string ArtCacheName => ArtCacheKey ?? VolumeTitle;
+
+    // Beta 6: the cache-folder key for fetched artwork. The disc's own key (real
+    // label or serial) when it has one -- so it matches the lookup -- otherwise
+    // the fetched title, so discs with a shared generic label (XBOX360,
+    // PS4VOLUME, DVDVIDEO...) each still land in their own folder instead of
+    // piling into one.
+    private string ArtSaveKeyBase(string? fetchedTitle, string fallback)
+        => ArtCacheKey ?? (string.IsNullOrWhiteSpace(fetchedTitle) ? fallback : fetchedTitle!.Trim());
+
+    // Beta 6: the folder name for fetched art. Movies and music: the disc's key
+    // plus the year, as before ("BEAUTY_AND_THE_BEAST (1991)"). Games: the
+    // readable title first, with the disc label in brackets so the next insert
+    // still finds it ("NHL 13 (2012) [14719]") -- disc labels on game discs are
+    // often just a code. When the label already IS the title, no brackets.
+    private string ArtSaveKey(MetadataFetchService.MetadataResult m, string fallback)
+    {
+        if (Category != DiscCategory.Game)
+            return MetadataFetchService.VersionedCacheKey(ArtSaveKeyBase(m.Title, fallback), m.Year);
+
+        var title = string.IsNullOrWhiteSpace(m.Title) ? fallback : m.Title.Trim();
+        var named = MetadataFetchService.VersionedCacheKey(title, m.Year);
+        return ArtCacheKey is null || string.Equals(ArtCacheKey.Trim(), title, StringComparison.OrdinalIgnoreCase)
+            ? named
+            : $"{named} [{ArtCacheKey.Trim()}]";
+    }
+
+    // Beta 6: something unique to THIS physical disc -- its serial, or failing
+    // that its size -- so two same-titled versions (Beauty and the Beast 1991
+    // and 2017) can be told apart and matched back to their art after a restart.
+    // Beta 6: art_cache is split by kind -- Game_Art\<platform> (Xbox 360, PS3,
+    // PS4...), Movie_Art for DVD/Blu-ray, Music_Art for album covers. Art cached
+    // before this lives in the art_cache root and is still found there.
+    private const string MusicArtFolder = "Music_Art";
+    private string? ArtSubfolder => Category switch
+    {
+        DiscCategory.Game => MetadataFetchService.GameArtSubfolder(EffectiveGameSystem),
+        DiscCategory.Dvd or DiscCategory.BluRay => "Movie_Art",
+        DiscCategory.Audio => MusicArtFolder,
+        _ => null,
+    };
+
+    private string DiscTag
+    {
+        get
+        {
+            // A music CD has no file system and so no serial: its track list
+            // is its ID.
+            if (Category == DiscCategory.Audio && !string.IsNullOrEmpty(audioDiscId)) return audioDiscId;
+            var vsn = ReadVolumeSerial(DriveLetter);
+            if (vsn is not null)
+            {
+                // Xbox game discs show Windows only a small "put this in your
+                // console" partition, which can be near-identical between games;
+                // pairing the ID with the disc size keeps two games apart.
+                return Category == DiscCategory.Game && !string.IsNullOrWhiteSpace(CapacityLabel)
+                    ? $"{vsn}@{CapacityLabel.Trim()}"
+                    : vsn;
+            }
+            if (!string.IsNullOrWhiteSpace(Serial)) return Serial.Trim();
+            if (!string.IsNullOrWhiteSpace(CapacityLabel)) return CapacityLabel.Trim();
+            return "";
+        }
+    }
+
+    // Beta 6: the disc ID when it's a real one (Volume Serial Number or game
+    // serial) -- good enough to find the disc's art on its own. Size alone isn't.
+    private string? DiscIdForLookup
+    {
+        get
+        {
+            var t = DiscTag;
+            if (t.StartsWith("VSN-", StringComparison.Ordinal) || t.StartsWith("CD-", StringComparison.Ordinal)) return t;
+            if (!string.IsNullOrWhiteSpace(Serial) && t == Serial.Trim()) return t;
+            return null;
+        }
+    }
+
+    // Beta 6: the disc's Volume Serial Number -- an ID written into the disc's
+    // file system when it was mastered. It's the same on every copy of a given
+    // release and differs between releases (1991 vs 2017 Beauty and the Beast),
+    // so it pins each disc to its own cached artwork across restarts. Present on
+    // movie discs too, unlike the game-only Serial above. Windows shows it as
+    // "XXXX-XXXX"; we prefix "VSN-" so the tag is self-describing.
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+    private static extern bool GetVolumeInformation(
+        string rootPathName,
+        System.Text.StringBuilder? volumeNameBuffer, int volumeNameSize,
+        out uint volumeSerialNumber,
+        out uint maximumComponentLength,
+        out uint fileSystemFlags,
+        System.Text.StringBuilder? fileSystemNameBuffer, int fileSystemNameSize);
+
+    private static string? ReadVolumeSerial(string driveLetter)
+    {
+        try
+        {
+            var letter = (driveLetter ?? "").TrimEnd(':', '\\', ' ');
+            if (letter.Length == 0) return null;
+            if (GetVolumeInformation(letter + ":\\", null, 0, out uint serial, out _, out _, null, 0) && serial != 0)
+                return $"VSN-{(serial >> 16) & 0xFFFF:X4}-{serial & 0xFFFF:X4}";
+        }
+        catch { /* no disc / drive not ready -- fall back to the game serial or size */ }
+        return null;
+    }
     private string EffectiveGameSystem =>
         !string.IsNullOrWhiteSpace(GameSystem) ? GameSystem : logGameSystem ?? "";
 
@@ -662,6 +1136,7 @@
 
     // v4.0 beta 2: the Drive Bays tab is showing (tray watching only runs then).
     [Parameter] public bool TabVisible { get; set; } = true;
+    [Parameter] public string BayStyle { get; set; } = "classic";   // beta 6: "classic", "faceplate", or "card"
 
     // Tray watching (v4.0 beta 2): every couple of seconds while the Drive
     // Bays tab is showing and the drive isn't busy, the drive is asked
@@ -783,26 +1258,45 @@
     // v4.0 beta 4: a music CD's CD-Text (read straight from the drive)
     // shows on the card, and "Artist - Album" goes in the name box for the
     // rip unless a name was already typed there.
+    // Beta 6: the CD's track list is read first and turned into an ID for the
+    // CD (audioDiscId), so its album cover can be found again even when the
+    // CD has no CD-Text, as most bought CDs don't.
     private async Task ReadCdTextAsync()
     {
         var letter = DriveLetter;
         ArchivSector_OD.Burning.CdText? text = null;
+        string? tocId = null;
         try
         {
-            text = await Task.Run(() =>
+            (text, tocId) = await Task.Run<(ArchivSector_OD.Burning.CdText?, string?)>(() =>
             {
-                if (ArchivSector_OD.Burning.BurnEngine.IsBusy(letter) || RipActivity.IsDriveBusy(letter)) return null;
+                if (ArchivSector_OD.Burning.BurnEngine.IsBusy(letter) || RipActivity.IsDriveBusy(letter)) return (null, null);
+                string? id = null;
+                try
+                {
+                    var toc = ArchivSector_OD.Burning.CdImageReader.ReadToc(letter, out _);
+                    if (toc is not null) id = AudioDiscId(toc);
+                }
+                catch { id = null; }
                 using var drive = ArchivSector_OD.Burning.ScsiDrive.Open(letter, out _);
-                return drive is null ? null : ArchivSector_OD.Burning.CdText.Read(drive);
+                return (drive is null ? null : ArchivSector_OD.Burning.CdText.Read(drive), id);
             });
         }
         catch { text = null; }
-        if (text is null || !MediaPresent || Category != DiscCategory.Audio || letter != DriveLetter) return;
+        if (!MediaPresent || Category != DiscCategory.Audio || letter != DriveLetter) return;
+
+        // A new CD: forget the last one's album and artist.
+        audioDiscId = tocId;
+        musicAlbum = "";
+        musicArtist = "";
+        musicCacheKey = null;
+
+        if (text is null) { await ShowAlbumArtByDiscId(); return; }
 
         string album = text.Get("TITLE", 0), artist = text.Get("PERFORMER", 0);
         cdTextLine = album.Length > 0 && artist.Length > 0 ? $"{album} — {artist}"
                    : album.Length > 0 ? album : artist.Length > 0 ? artist : null;
-        if (cdTextLine is null) return;
+        if (cdTextLine is null) { await ShowAlbumArtByDiscId(); return; }
         string suggestion = album.Length > 0 && artist.Length > 0 ? $"{artist} - {album}" : album;
         if (suggestion.Length > 0 && string.IsNullOrWhiteSpace(gameNameDraft))
         {
@@ -810,7 +1304,86 @@
             AddLog($"CD-Text: {cdTextLine} -- suggested name \"{gameNameDraft}\"");
         }
         else AddLog($"CD-Text: {cdTextLine}");
+
+        // Album cover art (iTunes, no key needed), cached under the album name.
+        musicAlbum = album;
+        musicArtist = artist;
+        musicCacheKey = FileNamingService.SanitizeFilename(
+            album.Length > 0 && artist.Length > 0 ? $"{artist} - {album}" : album.Length > 0 ? album : artist);
+        if (!string.IsNullOrWhiteSpace(musicCacheKey))
+        {
+            cachedArt = MetadataFetchService.GetCachedArtResolved(musicCacheKey, DiscTag, MusicArtFolder);
+            // Picked by hand earlier under another name? This CD's ID finds it.
+            if (cachedArt is null && !string.IsNullOrEmpty(audioDiscId))
+                cachedArt = MetadataFetchService.FindCachedArtByDiscId(audioDiscId, MusicArtFolder);
+            LoadCoverDataUri();
+            if (!hasCachedCover && ConfigService.Load().AutoFetchMetadataArt)
+                _ = AutoFetchAlbumArt(album, artist, musicCacheKey);
+        }
         await InvokeAsync(StateHasChanged);
+    }
+
+    // Beta 6: a music CD with no CD-Text has nothing to search by, but once
+    // its cover has been picked by hand (🎨 Fetch Metadata & Artwork), the
+    // CD's own ID finds it again on the next insert.
+    private async Task ShowAlbumArtByDiscId()
+    {
+        if (string.IsNullOrEmpty(audioDiscId)) return;
+        var found = MetadataFetchService.FindCachedArtByDiscId(audioDiscId, MusicArtFolder);
+        if (found is null) return;
+        cachedArt = found;
+        LoadCoverDataUri();
+        if (hasCachedCover) AddLog("Album art: found by this CD's track list.");
+        await InvokeAsync(StateHasChanged);
+    }
+
+    // Beta 6: an ID for a music CD from its track list (how many tracks,
+    // where each starts and where the CD ends). Every copy of the same CD
+    // has the same track list, and different CDs almost never do, the same
+    // idea freedb and AccurateRip use. "CD-" marks it as this kind of ID.
+    private static string AudioDiscId(ArchivSector_OD.Burning.CdImageReader.Toc toc)
+    {
+        var list = string.Join(",", toc.Tracks.Select(t => t.StartLba)) + "/" + toc.LeadOutLba;
+        var hash = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Text.Encoding.UTF8.GetBytes(list)));
+        return $"CD-{toc.Tracks.Count:D2}-{toc.LeadOutLba}-{hash[..8]}";
+    }
+
+    // Beta 6: 🎨 Fetch Metadata & Artwork for a music CD opens the search
+    // window on iTunes, filled in from the CD-Text when there is any; without
+    // it, you type the artist and album. The cover is saved with this CD's
+    // ID, so it comes back by itself the next time the CD goes in.
+    private async Task FetchAlbumArtByHand()
+    {
+        var config = ConfigService.Load();
+        var query = ((musicArtist.Length > 0 ? musicArtist + " " : "") + musicAlbum).Trim();
+        var window = new MetadataSearchWindow(query, DiscCategory.Audio, config)
+        {
+            Owner = System.Windows.Application.Current.MainWindow
+        };
+        window.Show();
+        var chosen = await window.ResultTask;
+        if (chosen is null)
+        {
+            AddLog("Album art: search cancelled, nothing saved");
+            return;
+        }
+
+        // Saved as "Artist - Album": the artist is the first part of the
+        // result's detail line ("Artist · Genre · Year").
+        string artistOfResult = (chosen.Detail ?? "").Split(" · ")[0].Trim();
+        string name = !string.IsNullOrWhiteSpace(musicCacheKey) ? musicCacheKey!
+            : FileNamingService.SanitizeFilename(artistOfResult.Length > 0 ? $"{artistOfResult} - {chosen.Title}" : chosen.Title);
+        string key = MetadataFetchService.VersionedCacheKey(name, chosen.Year);
+
+        var previousDir = !string.IsNullOrEmpty(cachedArt?.CoverPath) ? Path.GetDirectoryName(cachedArt!.CoverPath) : null;
+        cachedArt = await MetadataFetchService.SaveArtworkAndMetadata(key, chosen, DiscTag, MusicArtFolder);
+        var newDir = !string.IsNullOrEmpty(cachedArt.CoverPath) ? Path.GetDirectoryName(cachedArt.CoverPath) : null;
+        if (previousDir is not null && newDir is not null && !string.IsNullOrWhiteSpace(DiscTag)
+            && !string.Equals(previousDir, newDir, StringComparison.OrdinalIgnoreCase))
+            MetadataFetchService.RemoveDiscTag(previousDir, DiscTag);
+        LoadCoverDataUri();
+        AddLog(hasCachedCover ? $"Album art: saved \"{chosen.Title}\" (iTunes)" : $"Album art: \"{chosen.Title}\" had no cover image.");
+        StateHasChanged();
     }
 
     private async Task TryAutoStart()
@@ -907,9 +1480,19 @@
 
     private async Task AutoFetchArtSilently()
     {
+        artVersionsFound = 0;
         if (string.IsNullOrWhiteSpace(VolumeTitle)) return;
         var config = ConfigService.Load();
         if (!config.AutoFetchMetadataArt) return;
+
+        // Beta 6: a generic label (UNLABELED, DVD_VIDEO, BDROM...) isn't the
+        // film's name, and searching for it found unrelated films ("UNLABELED"
+        // matched "Unlabeled. Five Belgian Graphic Design Archives").
+        if (IsGenericLabel(VolumeTitle))
+        {
+            AddLog($"Auto-fetch skipped: \"{VolumeTitle}\" isn't the film's name (many discs use it). Use 🎨 Fetch Metadata & Artwork to pick it.");
+            return;
+        }
 
         // TMDB-only: the iTunes no-key fallback was removed after it
         // stopped returning movie results at all. With no TMDB key,
@@ -934,10 +1517,23 @@
             }
 
             var top = results[0];
-            cachedArt = await MetadataFetchService.SaveArtworkAndMetadata(ArtCacheName, top);
+
+            // Beta 6: if TMDB has the same title from several years (a remake,
+            // a re-release), the disc label can't tell us which one this is --
+            // don't guess. Flag it on the card and let the user pick.
+            var versions = SameTitleVersions(results, query);
+            if (versions.Count > 1)
+            {
+                artVersionsFound = versions.Count;
+                AddLog($"Auto-fetch: {versions.Count} films are called \"{top.Title}\" ({string.Join(", ", versions)}) -- not guessing. Click \"{versions.Count} versions found\" on the card to pick the one on this disc.");
+                StateHasChanged();
+                return;
+            }
+
+            cachedArt = await MetadataFetchService.SaveArtworkAndMetadata(ArtSaveKey(top, VolumeTitle), top, DiscTag, ArtSubfolder);
             LoadCoverDataUri();
             AddLog(hasCachedCover
-                ? $"Auto-fetch: saved \"{top.Title}\" ({top.Source})"
+                ? $"Auto-fetch: saved \"{CoverTitle(top)}\" ({top.Source})"
                 : $"Auto-fetch: saved metadata for \"{top.Title}\" but no cover image was available -- will retry next insert.");
             StateHasChanged();
         }
@@ -949,6 +1545,12 @@
 
     private async Task FetchMetadata()
     {
+        if (Category == DiscCategory.Audio)
+        {
+            await FetchAlbumArtByHand();
+            return;
+        }
+
         if (string.IsNullOrWhiteSpace(VolumeTitle)) return;
 
         var config = ConfigService.Load();
@@ -969,9 +1571,16 @@
         }
 
         AddLog($"Metadata search: saving \"{chosen.Title}\" ({chosen.Source}) to art cache");
-        cachedArt = await MetadataFetchService.SaveArtworkAndMetadata(ArtCacheName, chosen);
+        var previousDir = !string.IsNullOrEmpty(cachedArt?.CoverPath) ? Path.GetDirectoryName(cachedArt!.CoverPath) : null;
+        cachedArt = await MetadataFetchService.SaveArtworkAndMetadata(ArtSaveKey(chosen, VolumeTitle), chosen, DiscTag, ArtSubfolder);
+        // Re-picked a different version for this disc? The old folder shouldn't
+        // keep claiming it, or the next insert could land on the wrong one.
+        var newDir = !string.IsNullOrEmpty(cachedArt.CoverPath) ? Path.GetDirectoryName(cachedArt.CoverPath) : null;
+        if (previousDir is not null && newDir is not null && !string.IsNullOrWhiteSpace(DiscTag)
+            && !string.Equals(previousDir, newDir, StringComparison.OrdinalIgnoreCase))
+            MetadataFetchService.RemoveDiscTag(previousDir, DiscTag);
         LoadCoverDataUri();
-        AddLog($"Metadata saved: {MetadataFetchService.GetArtCacheDir(ArtCacheName)}");
+        AddLog($"Metadata saved: {MetadataFetchService.GetArtCacheDir(ArtSaveKey(chosen, VolumeTitle), ArtSubfolder)}");
         StateHasChanged();
     }
 
@@ -980,7 +1589,16 @@
         if (string.IsNullOrWhiteSpace(VolumeTitle)) return;
         try
         {
-            var dir = MetadataFetchService.GetArtCacheDir(ArtCacheName);
+            // Open the folder the shown cover actually came from -- old-style and
+            // new-style folder names both work that way.
+            string? dir = !string.IsNullOrEmpty(cachedArt?.CoverPath) ? Path.GetDirectoryName(cachedArt!.CoverPath) : null;
+            if (dir is null || !Directory.Exists(dir))
+            {
+                var key = cachedArt?.Metadata is { } cm ? ArtSaveKey(cm, VolumeTitle) : ArtCacheName;
+                dir = MetadataFetchService.GetArtCacheDir(key, ArtSubfolder);
+                // Art saved before beta 6 grouped it by kind is still in the root.
+                if (!Directory.Exists(dir)) dir = MetadataFetchService.GetArtCacheDir(key);
+            }
             if (Directory.Exists(dir))
                 Process.Start(new ProcessStartInfo { FileName = dir, UseShellExecute = true });
         }
@@ -1237,29 +1855,94 @@
     // Cover art for a named game from RAWG (needs a free RAWG key in Settings).
     private async Task AutoFetchGameArt(string name)
     {
+        artVersionsFound = 0;
         var config = ConfigService.Load();
         if (!config.AutoFetchMetadataArt) return;
-        if (string.IsNullOrWhiteSpace(config.RawgApiKey))
+        // Beta 6: a generic label (DVD_ROM, XBOX360, PS4VOLUME...) isn't the
+        // game's name: searching for it only finds unrelated games.
+        if (IsGenericLabel(name))
         {
-            AddLog("Cover art skipped: no RAWG API key set (add a free one in Settings).");
+            AddLog($"Cover art skipped: \"{name}\" isn't the game's name (many discs use it). Use 🎨 Fetch Metadata & Artwork to pick it.");
+            return;
+        }
+        bool hasRawg = !string.IsNullOrWhiteSpace(config.RawgApiKey);
+        bool hasSgdb = !string.IsNullOrWhiteSpace(config.SteamGridDbApiKey);
+        if (!hasRawg && !hasSgdb)
+        {
+            AddLog("Cover art skipped: no RAWG or SteamGridDB API key set (add a free one in Settings).");
             return;
         }
         // "Halo 3 (USA) (En,Fr,Es)" -> "Halo 3"
         var query = System.Text.RegularExpressions.Regex.Replace(name, BracketsPattern, "").Trim();
         if (query.Length == 0) query = name;
+
+        async Task<List<MetadataFetchService.MetadataResult>> FromRawg()
+        {
+            if (!hasRawg) return new();
+            try { return await MetadataFetchService.SearchRawg(query, config.RawgApiKey); }
+            catch (Exception ex) { AddLog("Cover art: RAWG unavailable (" + ex.Message.Trim() + ")."); return new(); }
+        }
+        async Task<List<MetadataFetchService.MetadataResult>> FromSgdb()
+        {
+            if (!hasSgdb) return new();
+            try { return await MetadataFetchService.SearchSteamGridDb(query, config.SteamGridDbApiKey, 1); }
+            catch (Exception ex) { AddLog("Cover art: SteamGridDB failed (" + ex.Message.Trim() + ")."); return new(); }
+        }
+
         try
         {
-            var results = await MetadataFetchService.SearchRawg(query, config.RawgApiKey);
-            if (results.Count == 0) { AddLog("Cover art: no RAWG results for '" + query + "'."); return; }
+            // The chosen source first (Settings), the other as fallback.
+            bool preferSgdb = string.Equals(config.GameArtSource, "SteamGridDB", StringComparison.OrdinalIgnoreCase);
+            AddLog("Cover art: looking up '" + query + "' (" + (preferSgdb ? "SteamGridDB" : "RAWG") + " first)…");
+            var results = preferSgdb ? await FromSgdb() : await FromRawg();
+            if (results.Count == 0) results = preferSgdb ? await FromRawg() : await FromSgdb();
+            if (results.Count == 0) { AddLog("Cover art: no results for '" + query + "'."); return; }
             var top = results[0];
-            cachedArt = await MetadataFetchService.SaveArtworkAndMetadata(name, top);
+
+            // Beta 6: same title from several years (a remake or reboot)? Don't
+            // guess -- flag it on the card and let the user pick. RAWG gives years;
+            // SteamGridDB doesn't, so its results can't be told apart this way.
+            var versions = SameTitleVersions(results, query);
+            if (versions.Count > 1)
+            {
+                artVersionsFound = versions.Count;
+                AddLog($"Cover art: {versions.Count} games are called '{top.Title}' ({string.Join(", ", versions)}) -- not guessing. Click \"{versions.Count} versions found\" on the card to pick the one on this disc.");
+                StateHasChanged();
+                return;
+            }
+
+            cachedArt = await MetadataFetchService.SaveArtworkAndMetadata(ArtSaveKey(top, name), top, DiscTag, ArtSubfolder);
             LoadCoverDataUri();
-            AddLog(hasCachedCover ? "Cover art: saved '" + top.Title + "' (RAWG)" : "Cover art: '" + top.Title + "' has no cover image on RAWG.");
+            AddLog(hasCachedCover ? "Cover art: saved '" + CoverTitle(top) + "' (" + top.Source + ")" : "Cover art: '" + top.Title + "' has no cover image.");
             StateHasChanged();
         }
         catch (Exception ex)
         {
             AddLog($"Cover art lookup failed: {ex.Message}");
+        }
+    }
+
+    // Album cover art for a music CD from iTunes (no key needed), cached under
+    // the album name so it comes back on the next insert.
+    private async Task AutoFetchAlbumArt(string album, string artist, string cacheKey)
+    {
+        var config = ConfigService.Load();
+        if (!config.AutoFetchMetadataArt) return;
+        var query = (artist.Length > 0 ? artist + " " : "") + album;
+        if (string.IsNullOrWhiteSpace(query)) return;
+        try
+        {
+            var results = await MetadataFetchService.SearchItunesAlbum(query);
+            if (results.Count == 0) { AddLog("Album art: no iTunes match for '" + query + "'."); return; }
+            var top = results[0];
+            cachedArt = await MetadataFetchService.SaveArtworkAndMetadata(MetadataFetchService.VersionedCacheKey(cacheKey, top.Year), top, DiscTag, MusicArtFolder);
+            LoadCoverDataUri();
+            AddLog(hasCachedCover ? "Album art: saved '" + top.Title + "' (iTunes)" : "Album art: '" + top.Title + "' had no cover image.");
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (Exception ex)
+        {
+            AddLog($"Album art lookup failed: {ex.Message}");
         }
     }
 
@@ -1413,6 +2096,241 @@
         {
             AddLog($"Sent to TargetFill: {dir}");
             TargetFillHandoff.Request(dir);
+        }
+    }
+
+    // The finished ISO from a Blu-ray Full Backup or a raw-ISO dump, when there is one.
+    private string? LastBurnableIso =>
+        !isRunning && !isVerifying && lastOutputFolder is string p
+        && p.EndsWith(".iso", StringComparison.OrdinalIgnoreCase) && File.Exists(p) ? p : null;
+
+    private void BurnThisIso(string isoPath)
+    {
+        AddLog($"Sent to Burn: {isoPath}");
+        BurnHandoff.Request(isoPath);
+    }
+
+    // ---- SRT subtitles (beta 6) ----
+    // After a Movie-Only rip: each subtitle track of the MKV(s) becomes an .srt
+    // next to it, read by Subtitle Edit's OCR (SubtitleEditService). The MKV
+    // keeps its own subtitles, so nothing is lost if the OCR misreads a letter.
+
+    // The MKVs stay on offer after the disc comes out (Auto-eject takes it out
+    // as soon as the rip is done), until the next rip starts on this bay.
+    private bool CanMakeSrt =>
+        !isRunning && !isVerifying && !healthRunning && !burnRunning
+        && movieOnlyMkvs.Count > 0 && movieOnlyMkvs.All(File.Exists);
+
+    // Subtitle Edit from Settings or its usual install folders; asked for (and
+    // remembered) the first time it isn't found.
+    private string? FindOrAskSubtitleEdit(AppConfig config)
+    {
+        var exe = SubtitleEditService.FindExecutable(config.SubtitleEditPathOverride);
+        if (exe is not null) return exe;
+        var owner = System.Windows.Application.Current?.MainWindow;
+        const string msg = "SRT subtitles are made by Subtitle Edit, a free program (github.com/SubtitleEdit/subtitleedit) that isn't included with ArchivSector-OD.\n\n" +
+            "Is it installed? Click Yes to show where SubtitleEdit.exe is, or No to cancel.";
+        var ask = owner is null
+            ? System.Windows.MessageBox.Show(msg, "Subtitle Edit", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question)
+            : System.Windows.MessageBox.Show(owner, msg, "Subtitle Edit", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question);
+        if (ask != System.Windows.MessageBoxResult.Yes) return null;
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Where is SubtitleEdit.exe?",
+            Filter = "Subtitle Edit (SubtitleEdit.exe)|SubtitleEdit.exe|Programs (*.exe)|*.exe",
+        };
+        if ((owner is null ? dlg.ShowDialog() : dlg.ShowDialog(owner)) != true) return null;
+        config.SubtitleEditPathOverride = dlg.FileName;
+        ConfigService.Save(config);
+        AddLog($"SRT: Subtitle Edit set to {dlg.FileName} (it's in Settings → Programs too)");
+        return dlg.FileName;
+    }
+
+    private async Task MakeSrtSubtitles()
+    {
+        if (!CanMakeSrt) return;
+        var config = ConfigService.Load();
+        var mkvmergeExe = MkvmergeService.FindExecutable(config.MkvmergePathOverride);
+        var mkvextractExe = SubtitleEditService.FindMkvextract(mkvmergeExe);
+        if (mkvmergeExe is null || mkvextractExe is null)
+        {
+            srtMessage = "⚠ SRT subtitles need MKVToolNix (mkvmerge and mkvextract): install it and set mkvmerge in Settings → Programs.";
+            srtColour = "var(--amber)";
+            AddLog("[WARNING] SRT: " + srtMessage);
+            return;
+        }
+        var seExe = FindOrAskSubtitleEdit(config);
+        if (seExe is null) return;
+        // Beta 6: Subtitle Edit 5 has no command line for this; given one, it
+        // opens its own windows and leaves the OCR to you.
+        if (!SubtitleEditService.CanConvertFromCommandLine(seExe))
+        {
+            srtMessage = $"⚠ This Subtitle Edit is version {SubtitleEditService.MajorVersion(seExe)}, which can't make SRTs on its own (from version 5 it opens its own windows instead). " +
+                         "Install Subtitle Edit 4.0.x (the portable zip is fine) and pick it in Settings → Programs, or use ✍ Exact with this one.";
+            srtColour = "var(--amber)";
+            AddLog("[WARNING] SRT: " + srtMessage);
+            return;
+        }
+
+        var mkvs = movieOnlyMkvs.ToList();
+        wasCancelled = false;
+        srtMessage = null;
+        runningKind = "srt";
+        runningLabel = "Making SRT subtitles with Subtitle Edit…";
+        srtProgressText = "Reading the subtitle tracks…";
+        progressPercent = null;
+        isRunning = true;
+        StateHasChanged();
+        AddLog($"SRT: making .srt files for {mkvs.Count} MKV(s) with Subtitle Edit");
+
+        var made = new List<string>();
+        var problems = new List<string>();
+        int addedInto = 0;
+        int srtFilesRemoved = 0;
+        srtTrack = null; srtFraction = null; srtTicking = true;
+        _ = Task.Run(async () =>
+        {
+            while (srtTicking && !bayDisposed)
+            {
+                await Task.Delay(1000);
+                if (srtTicking) await InvokeAsync(() => { UpdateSrtText(); StateHasChanged(); });
+            }
+        });
+        for (int i = 0; i < mkvs.Count && !wasCancelled; i++)
+        {
+            var mkv = mkvs[i];
+            string which = mkvs.Count > 1 ? $"{Path.GetFileName(mkv)}: " : "";
+            srtWhich = which;
+            SubtitleEditService.Outcome outcome;
+            try
+            {
+                outcome = await Task.Run(() => SubtitleEditService.MakeSrts(seExe, mkvmergeExe, mkvextractExe, mkv,
+                    () => wasCancelled,
+                    p => currentProcess = p,
+                    line => InvokeAsync(() => { if (srtTrack is null) { srtProgressText = which + line; StateHasChanged(); } }),
+                    line => InvokeAsync(() => AddLog(line)),
+                    start => InvokeAsync(() =>
+                    {
+                        SrtTrackFinished();
+                        srtTrack = start; srtTrackStarted = DateTime.Now; srtFraction = null;
+                        UpdateSrtText(); StateHasChanged();
+                    }),
+                    f => InvokeAsync(() => { srtFraction = f; UpdateSrtText(); StateHasChanged(); })));
+                await InvokeAsync(() => { SrtTrackFinished(); srtTrack = null; });
+            }
+            catch (Exception ex)
+            {
+                outcome = new SubtitleEditService.Outcome();
+                outcome.Problems.Add(ex.Message);
+            }
+            made.AddRange(outcome.Made);
+            problems.AddRange(outcome.Problems.Select(pr => which + pr));
+            if (outcome.Cancelled) wasCancelled = true;
+
+            // Beta 6: put the new SRT tracks into the MKV too, keeping its
+            // original subtitles (the .srt files stay next to it as well).
+            if (!wasCancelled && outcome.MadeTracks.Count > 0 && srtInMkv != "original")
+            {
+                srtTrack = null;
+                progressPercent = null;
+                await InvokeAsync(() => { srtProgressText = which + (srtInMkv == "srt" ? "Replacing the MKV's picture subtitles with the SRT ones…" : "Adding the SRT subtitles into the MKV…"); StateHasChanged(); });
+                string? why;
+                try
+                {
+                    bool removeOriginals = srtInMkv == "srt";
+                    why = await Task.Run(() => SubtitleEditService.AddSrtsToMkv(mkvmergeExe, mkv, outcome.MadeTracks,
+                        p => currentProcess = p, line => InvokeAsync(() => AddLog(line)), removeOriginals));
+                }
+                catch (Exception ex) { why = ex.Message; }
+                if (why is null)
+                {
+                    addedInto++;
+                    // Beta 6: "Also keep the .srt files" unticked: they're in the
+                    // MKV now, so the separate files go. Only after mkvmerge
+                    // finished without an error, so they're never lost.
+                    if (!keepSrtFiles)
+                    {
+                        foreach (var t in outcome.MadeTracks)
+                        {
+                            try
+                            {
+                                if (File.Exists(t.Path)) { File.Delete(t.Path); srtFilesRemoved++; }
+                                var name = Path.GetFileName(t.Path);
+                                await InvokeAsync(() => AddLog($"SRT: removed {name} (its subtitles are in the MKV now)"));
+                            }
+                            catch (Exception ex)
+                            {
+                                var msg = $"SRT: couldn't remove {Path.GetFileName(t.Path)}: {ex.Message}";
+                                await InvokeAsync(() => AddLog("[WARNING] " + msg));
+                            }
+                        }
+                    }
+                }
+                else problems.Add(which + "the SRTs couldn't be added into the MKV: " + why);
+            }
+        }
+
+        srtTicking = false;
+        srtTrack = null;
+        progressPercent = null;
+        isRunning = false;
+        runningKind = "makemkv";
+        currentProcess = null;
+        foreach (var pr in problems) AddLog("[WARNING] SRT: " + pr);
+
+        if (wasCancelled)
+        {
+            srtMessage = $"SRT stopped. {(made.Count > 0 ? $"{made.Count} .srt file(s) were already saved next to the MKV." : "")}".Trim();
+            srtColour = "var(--text-secondary)";
+        }
+        else if (made.Count > 0 && srtFilesRemoved > 0 && srtFilesRemoved == made.Count)
+        {
+            // Beta 6: only the MKV was kept.
+            srtMessage = $"📝 {made.Count} SRT subtitle track(s) added into the MKV" +
+                         (srtInMkv == "srt" ? ", replacing its picture subtitles" : ", beside its original subtitles") +
+                         " (no separate .srt files kept, as set). " +
+                         "OCR can misread a letter now and then: give them a quick look, or use ✍ Exact for a perfect copy." +
+                         (problems.Count > 0 ? $" {problems.Count} track(s) didn't convert (see the log)." : "");
+            srtColour = problems.Count > 0 ? "var(--amber)" : "var(--success)";
+        }
+        else if (made.Count > 0)
+        {
+            srtMessage = $"📝 {made.Count} .srt file(s) saved next to the MKV ({string.Join(", ", made.Select(Path.GetFileName))})" +
+                         (addedInto == 0 ? ". "
+                          : srtInMkv == "srt" ? ", and the MKV's picture subtitles were replaced with them. "
+                          : ", and added into the MKV as subtitle tracks (its original subtitles are kept). ") +
+                         "OCR can misread a letter now and then: give them a quick look, or use ✍ Exact for a perfect copy." +
+                         (problems.Count > 0 ? $" {problems.Count} track(s) didn't convert (see the log)." : "");
+            srtColour = problems.Count > 0 ? "var(--amber)" : "var(--success)";
+        }
+        else
+        {
+            srtMessage = "⚠ No .srt was made: " + (problems.Count > 0 ? problems[0] : "nothing to convert") +
+                         ". If Subtitle Edit has never done OCR on this PC, open it once, OCR any subtitle with Tesseract, then try again.";
+            srtColour = "var(--amber)";
+        }
+        AddLog("SRT: " + srtMessage);
+        wasCancelled = false;
+        StateHasChanged();
+    }
+
+    private void OpenMkvInSubtitleEdit()
+    {
+        if (movieOnlyMkvs.Count == 0) return;
+        var config = ConfigService.Load();
+        var seExe = FindOrAskSubtitleEdit(config);
+        if (seExe is null) return;
+        var mkv = movieOnlyMkvs[0];
+        if (SubtitleEditService.OpenInSubtitleEdit(seExe, mkv))
+        {
+            AddLog($"SRT: opened {Path.GetFileName(mkv)} in Subtitle Edit (exact OCR); save the result as .srt next to the MKV");
+            srtMessage = "✍ Opened in Subtitle Edit: pick a subtitle track, let its OCR run (it asks about letters it doesn't know), then File → Save as .srt next to the MKV.";
+            srtColour = "var(--text-secondary)";
+        }
+        else
+        {
+            srtMessage = "⚠ Subtitle Edit couldn't be started. Check its path in Settings → Programs.";
+            srtColour = "var(--amber)";
         }
     }
 
@@ -1646,6 +2564,8 @@
         backupResult = null;
         movieOnlyResult = null;
         movieOnlyCount = 0;
+        movieOnlyMkvs = new();
+        srtMessage = null;
         redumperResult = null;
         wasCancelled = false;
         notBuiltMessage = null;
@@ -1665,16 +2585,27 @@
         progressPercent = null;
     }
 
-    private void StartProgressTimer(string folder, long target)
+    private void StartProgressTimer(string folder, long target, bool showFile = false)
     {
+        showCurrentFile = showFile;
+        currentFile = null;
+        currentFileBytes = 0;
         progressFolder = folder;
         targetBytes = target;
         writtenBytes = 0;
         progressPercent = target > 0 ? 0 : null;
+        progressStarted = DateTime.Now;
+        firstWriteAt = null;
+        speedSamples.Clear();
         progressTimer = new Timer(_ => InvokeAsync(() =>
         {
             if (progressFolder is null) return;
-            writtenBytes = MakeMkvService.GetFolderSizeBytes(progressFolder);
+            if (showCurrentFile) (writtenBytes, currentFile, currentFileBytes) = SizeAndNewestFile(progressFolder);
+            else writtenBytes = MakeMkvService.GetFolderSizeBytes(progressFolder);
+            var now = DateTime.Now;
+            if (writtenBytes > 0 && firstWriteAt is null) firstWriteAt = now;
+            speedSamples.Enqueue((now, writtenBytes));
+            while (speedSamples.Count > 2 && now - speedSamples.Peek().At > TimeSpan.FromSeconds(20)) speedSamples.Dequeue();
             progressPercent = targetBytes > 0
                 ? Math.Clamp((int)Math.Round((double)writtenBytes / targetBytes * 100), 0, 100)
                 : (int?)null;
@@ -1684,15 +2615,101 @@
 
     private void StopProgressTimer()
     {
+        // Beta 6: how long the step took and its average speed, in the log.
+        if (progressTimer is not null && firstWriteAt is DateTime first && writtenBytes > 0)
+        {
+            var took = DateTime.Now - progressStarted;
+            var writing = (DateTime.Now - first).TotalSeconds;
+            AddLog($"Took {Dur(took)}: {FormatGb(writtenBytes)}" + (writing > 1 ? $" at {writtenBytes / writing / 1_000_000:0.0} MB/s on average" : ""));
+        }
         progressTimer?.Dispose();
         progressTimer = null;
         progressFolder = null;
+        firstWriteAt = null;
+        speedSamples.Clear();
+        currentFile = null;
+        currentFileBytes = 0;
     }
+
+    // Beta 6: " · 23.1 MB/s (5.1x) · 9 min elapsed · about 19 min left" for the
+    // progress line. The speed is the last ~20 seconds; the time left comes from
+    // the average since the first bytes were written, so it settles after a
+    // minute or so (drives speed up towards the edge and slow on scratches).
+    private string RipTiming
+    {
+        get
+        {
+            var now = DateTime.Now;
+            var parts = new List<string>();
+            if (speedSamples.Count >= 2)
+            {
+                var (t0, b0) = speedSamples.Peek();
+                double secs = (now - t0).TotalSeconds;
+                long last = 0; foreach (var smp in speedSamples) last = smp.Bytes;
+                if (secs > 0 && last > b0)
+                {
+                    double bps = (last - b0) / secs;
+                    double oneX = Category == DiscCategory.BluRay ? 4_500_000 : Category == DiscCategory.Dvd ? 1_385_000 : 0;
+                    parts.Add($"{bps / 1_000_000:0.0} MB/s" + (oneX > 0 ? $" ({bps / oneX:0.0}x)" : ""));
+                }
+            }
+            parts.Add($"{Dur(now - progressStarted)} elapsed");
+            if (firstWriteAt is DateTime first && targetBytes > 0 && writtenBytes > 0)
+            {
+                double writing = (now - first).TotalSeconds;
+                if (writtenBytes >= targetBytes) parts.Add("almost done");
+                else if (writing >= 30)
+                    parts.Add($"about {Dur(TimeSpan.FromSeconds((targetBytes - writtenBytes) / (writtenBytes / writing)))} left");
+                else parts.Add("working out the time left…");
+            }
+            return " · " + string.Join(" · ", parts);
+        }
+    }
+
+    // The folder's total size, and the file written most recently (as a path
+    // inside the folder, e.g. "BDMV\STREAM\00055.m2ts") with its size, in one pass.
+    private static (long Total, string? Newest, long NewestBytes) SizeAndNewestFile(string folder)
+    {
+        long total = 0, newestBytes = 0;
+        string? newest = null;
+        var newestTime = DateTime.MinValue;
+        try
+        {
+            if (!Directory.Exists(folder)) return (0, null, 0);
+            foreach (var f in new DirectoryInfo(folder).EnumerateFiles("*", SearchOption.AllDirectories))
+            {
+                try
+                {
+                    total += f.Length;
+                    if (f.LastWriteTimeUtc >= newestTime)
+                    {
+                        newestTime = f.LastWriteTimeUtc;
+                        newest = Path.GetRelativePath(folder, f.FullName);
+                        newestBytes = f.Length;
+                    }
+                }
+                catch { /* a file that vanished or is locked: skip it */ }
+            }
+        }
+        catch { /* folder not there yet */ }
+        return (total, newest, newestBytes);
+    }
+
+    // " · about 12 min left" from what's left and the current speed (ISO build, own reader).
+    private static string TimeLeft(long bytesLeft, double bytesPerSec) =>
+        bytesPerSec > 0 && bytesLeft > 0 ? $" · about {Dur(TimeSpan.FromSeconds(bytesLeft / bytesPerSec))} left" : "";
+
+    // "45 s", "9 min", "1 h 05 min".
+    private static string Dur(TimeSpan t) =>
+        t.TotalHours >= 1 ? $"{(int)t.TotalHours} h {t.Minutes:00} min"
+        : t.TotalMinutes >= 1 ? $"{(int)Math.Round(t.TotalMinutes)} min"
+        : $"{Math.Max(0, (int)t.TotalSeconds)} s";
 
     private void CancelRun()
     {
         wasCancelled = true;
         AddLog("Cancel requested by user");
+        try { isoCts?.Cancel(); } catch { /* already finished */ }
         try { currentProcess?.Kill(entireProcessTree: true); }
         catch { /* already exited, or couldn't be killed -- either way, proceed */ }
     }
@@ -1785,7 +2802,10 @@
         }
     }
 
-    private async Task VerifyOutput(string isoPath)
+    // redumpApplies (beta 6): false for a MakeMKV backup (Blu-ray Full Backup,
+    // DVD Decrypted ISO). It's decrypted, so it can never match Redump, which
+    // lists exact raw dumps; the checksums are still worked out and saved.
+    private async Task VerifyOutput(string isoPath, bool redumpApplies = true)
     {
         isVerifying = true;
         AddLog("Computing SHA1/MD5…");
@@ -1805,6 +2825,15 @@
             lastSha1 = sha1;
             lastMd5 = md5 ?? "";
             AddLog($"SHA1: {sha1}");
+
+            if (!redumpApplies)
+            {
+                lastRedumpMatch = "N/A (decrypted backup)";
+                verificationMessage = "ℹ Checksums saved (Redump check N/A: Redump lists exact raw dumps, not decrypted backups)";
+                verificationColor = "var(--text-muted)";
+                AddLog(verificationMessage);
+                return;
+            }
 
             var match = await Task.Run(() => VerificationService.VerifyAgainstRedump(sha1));
             if (match is not null)
@@ -1886,20 +2915,18 @@
         var config = ConfigService.Load();
         var exe = RedumperService.FindExecutable(config.RedumperPathOverride);
 
-        string? imgBurnFallbackExe = null;
-        if (exe is null && folderPrefix == "DVD_RawISO")
-        {
-            AddLog($"{operationLabel}: redumper.exe not found, checking for ImgBurn fallback");
-            imgBurnFallbackExe = ImgBurnService.FindExecutable(config.ImgBurnPathOverride);
-        }
+        // Beta 6: a DVD raw-ISO dump no longer needs ImgBurn -- when
+        // Redumper isn't found, ArchivSector-OD's own reader does it
+        // (with live progress and Cancel).
+        bool useOwnReader = exe is null && folderPrefix == "DVD_RawISO";
+        if (useOwnReader)
+            AddLog($"{operationLabel}: redumper.exe not found -- using ArchivSector-OD's own reader");
 
-        if (exe is null && imgBurnFallbackExe is null)
+        if (exe is null && !useOwnReader)
         {
             redumperResult = new RedumperService.DumpResult
             {
-                ErrorMessage = folderPrefix == "DVD_RawISO"
-                    ? "Neither redumper.exe nor ImgBurn.exe were found -- checked Settings overrides, PATH, and standard install locations for both."
-                    : "redumper.exe not found -- checked Settings override, PATH, and C:\\redumper\\redumper.exe."
+                ErrorMessage = "redumper.exe not found -- checked Settings override, PATH, and C:\\redumper\\redumper.exe."
             };
             AddLog(redumperResult.ErrorMessage!);
             StateHasChanged();
@@ -1941,7 +2968,10 @@
             AddLog($"Destination: {categoryDir}");
         }
         var fallbackName = $"{folderPrefix}_{DriveLetter}_{DateTime.Now:yyyyMMdd_HHmmssfff}";
-        var isoName = FileNamingService.BuildOutputName(VolumeTitle, fallbackName);
+        // Beta 6: a DVD movie's raw dump is named after the film the card
+        // shows (TMDB), like a Movie-Only MKV; games keep their own naming.
+        var isoName = FilmNameFromArtwork()
+            ?? WithFetchedYear(FileNamingService.BuildOutputName(VolumeTitle, fallbackName));
 
         if (folderPrefix == "Game")
         {
@@ -2013,18 +3043,48 @@
         }
         else
         {
-            runningKind = "imgburn";
-            runningLabel = "Reading DVD via ImgBurn (fallback -- no live progress or Cancel support for this step)…";
-            progressPercent = null;
-            AddLog($"{operationLabel}: dump started (ImgBurn fallback)");
+            // Beta 6: no Redumper -- read the DVD to an ISO with
+            // ArchivSector-OD's own reader, with live progress and Cancel.
+            runningKind = "iso";
+            runningLabel = "Reading the DVD to an ISO (ArchivSector-OD's own reader)…";
+            progressPercent = 0;
+            isoProgressText = "Reading…";
+            AddLog($"{operationLabel}: dump started (own reader)");
             StateHasChanged();
 
-            var imgResult = await Task.Run(() => ImgBurnService.ReadDiscToIso(imgBurnFallbackExe!, DriveLetter, outputFolder, isoName));
+            try { Directory.CreateDirectory(outputFolder); } catch { }
+            var ownIsoPath = Path.Combine(outputFolder, $"{isoName}.iso");
+            isoCts = new CancellationTokenSource();
+            var readProgress = new System.Progress<ArchivSector_OD.Burning.DiscReader.Progress>(p => InvokeAsync(() =>
+            {
+                progressPercent = p.Percent >= 0 ? (int)p.Percent : null;
+                long done = p.SectorsDone * (long)ArchivSector_OD.Burning.DiscReader.SectorSize;
+                long tot = p.TotalSectors * (long)ArchivSector_OD.Burning.DiscReader.SectorSize;
+                isoProgressText = p.TotalSectors > 0
+                    ? $"{FormatGb(done)} / {FormatGb(tot)} ({(int)p.Percent}%) · {p.BytesPerSec / (1024 * 1024):0} MB/s{TimeLeft(tot - done, p.BytesPerSec)}"
+                    : "Reading…";
+                StateHasChanged();
+            }));
+            ArchivSector_OD.Burning.DiscReader.Result read;
+            try
+            {
+                read = await ArchivSector_OD.Burning.DiscReader.ReadAsync(new ArchivSector_OD.Burning.DiscReader.Options
+                {
+                    DriveLetter = DriveLetter,
+                    OutputPath = ownIsoPath,
+                    Retries = 3,
+                    ContinueOnErrors = false,
+                }, readProgress, isoCts.Token, line => AddLog($"{operationLabel}: {line}"));
+            }
+            catch (Exception ex) { read = new ArchivSector_OD.Burning.DiscReader.Result { Message = ex.Message }; }
+            finally { isoCts.Dispose(); isoCts = null; }
+
+            if (read.Cancelled) wasCancelled = true;
             redumperResult = new RedumperService.DumpResult
             {
-                Success = imgResult.Success,
-                IsoPath = imgResult.IsoPath,
-                ErrorMessage = imgResult.ErrorMessage,
+                Success = read.Ok,
+                IsoPath = read.IsoPath,
+                ErrorMessage = read.Ok ? null : read.Message,
             };
         }
 
@@ -2101,8 +3161,8 @@
         ResetResultState();
         selectedMode = kind == "bd"
             ? "Blu-ray / 4K UHD (Full Backup)"
-            : "DVD Movie Disc (MakeMKV Decrypted Backup)";
-        var opLabel = kind == "bd" ? "Blu-ray Full Backup" : "DVD MakeMKV Backup";
+            : "DVD Movie Disc (Decrypted ISO via MakeMKV)";
+        var opLabel = kind == "bd" ? "Blu-ray Full Backup" : "DVD Decrypted ISO";
         runningKind = "makemkv";
         isResolving = true;
         AddLog($"{opLabel}: resolving MakeMKV disc index");
@@ -2132,11 +3192,15 @@
             return;
         }
 
-        var imgBurnExe = kind == "bd" ? ImgBurnService.FindExecutable(config.ImgBurnPathOverride) : null;
-        if (kind == "bd")
-            AddLog(imgBurnExe is not null
-                ? "Blu-ray Full Backup: ImgBurn found -- will build a single-file ISO as stage 2/2 after decrypt"
-                : "Blu-ray Full Backup: ImgBurn not configured -- the decrypted folder will be the final output");
+        // Beta 5: the single-file ISO is built by ArchivSector-OD itself
+        // (UDF 2.50, like ImgBurn), with progress and Cancel. ImgBurn is
+        // only a fallback now, if it's installed and the own build fails.
+        // Beta 6: DVDs now finish like Blu-rays -- decrypt, then build a real
+        // single-file ISO -- so ImgBurn is the fallback for both, not just BD.
+        var imgBurnExe = ImgBurnService.FindExecutable(config.ImgBurnPathOverride);
+        AddLog(kind == "bd"
+            ? "Blu-ray Full Backup: the decrypted disc becomes a single-file ISO afterwards (stage 2/2, ArchivSector-OD's own ISO builder)"
+            : "DVD Decrypted ISO: the decrypted disc becomes a single-file ISO afterwards (stage 2/2, ArchivSector-OD's own ISO builder)");
 
         var indexResult = await Task.Run(() => MakeMkvService.ResolveDiscIndex(exe, DriveLetter));
         makeMkvResult = indexResult;
@@ -2159,7 +3223,10 @@
             AddLog($"Destination: {categoryDir}");
         }
         var fallbackName = $"{DriveLetter}_{folderTag}_{DateTime.Now:yyyyMMdd_HHmmssfff}";
-        var baseName = FileNamingService.BuildOutputName(VolumeTitle, fallbackName);
+        // Beta 6: named after the film the card shows (its TMDB title and
+        // year), like a Movie-Only MKV, instead of the disc's label.
+        var baseName = FilmNameFromArtwork()
+            ?? WithFetchedYear(FileNamingService.BuildOutputName(VolumeTitle, fallbackName));
 
         if (config.UnattendedAutoStart)
         {
@@ -2174,23 +3241,47 @@
 
         var outputFolder = Path.Combine(categoryDir, baseName);
 
-        var destinationOverride = kind == "dvd"
-            ? Path.Combine(outputFolder, $"{baseName}.iso")
-            : null;
+        // Beta 6: both BD and DVD decrypt into a temp folder first, then the
+        // own ISO builder turns it into one .iso. (Previously DVD pointed
+        // MakeMKV straight at a ".iso" destination, which only ever produced a
+        // decrypted VIDEO_TS folder, never a true single-file image.)
+        var decryptTarget = Path.Combine(outputFolder, "_temp_decrypt");
 
-        var decryptTarget = (kind == "bd" && imgBurnExe is not null)
-            ? Path.Combine(outputFolder, "_temp_decrypt")
-            : outputFolder;
+        // A cancelled or failed earlier attempt leaves this temp folder behind, so
+        // clear it before starting.
+        try
+        {
+            if (Directory.Exists(decryptTarget)) Directory.Delete(decryptTarget, recursive: true);
+        }
+        catch (Exception ex)
+        {
+            AddLog($"[WARNING] Couldn't clear the leftover temp folder ({ex.Message}); MakeMKV may refuse it.");
+        }
+
+        // MakeMKV's DVD backup makes a finished ISO by itself (confirmed on real
+        // discs: it even refuses a pre-made destination folder -- "folder already
+        // contains a backup"). So for DVD we point MakeMKV straight at the final
+        // .iso path and it writes the decrypted image there -- no _temp_decrypt
+        // step. Blu-ray still decrypts into the pre-made _temp_decrypt folder,
+        // which IsoBuilder then assembles into one ISO. Stage 2 handles both:
+        // a folder is assembled, a single image file is moved into place only if
+        // it isn't already at the final name (it is, for DVD, so it's a no-op).
+        var dvdIsoPath = Path.Combine(outputFolder, $"{baseName}.iso");
+        var backupWorkingFolder = kind == "dvd" ? outputFolder : decryptTarget;
+        string? destinationOverride = kind == "dvd" ? dvdIsoPath : null;
 
         runningLabel = kind == "bd"
             ? $"Backing up (disc index {indexResult.DiscIndex})… this may take a while"
             : $"MakeMKV decrypted backup (disc index {indexResult.DiscIndex})… this may take a while";
         isRunning = true;
-        StartProgressTimer(decryptTarget, capacity);
+        // Watch the folder MakeMKV writes into: the movie folder for DVD (its image
+        // file grows there), the _temp_decrypt subfolder for BD -- so the bar tracks
+        // the decrypt instead of sitting at 0%.
+        StartProgressTimer(backupWorkingFolder, capacity, showFile: true);
         StateHasChanged();
 
         backupResult = await Task.Run(() =>
-            MakeMkvService.RunBackup(exe, indexResult.DiscIndex!, decryptTarget, destinationOverride, p => currentProcess = p));
+            MakeMkvService.RunBackup(exe, indexResult.DiscIndex!, backupWorkingFolder, destinationOverride, p => currentProcess = p));
         NoteLibreDrive(backupResult.LibreDriveLine);
 
         StopProgressTimer();
@@ -2201,36 +3292,202 @@
             AddLog($"{opLabel}: cancelled, cleaning up");
             await CleanUpCancelledFolder(decryptTarget);
         }
-        else if (kind == "bd" && backupResult.Success && imgBurnExe is not null)
+        else if (backupResult.Success)
         {
-            AddLog("Blu-ray Full Backup: MakeMKV decrypt complete, starting ImgBurn stage 2/2 (build single ISO)");
-            runningLabel = "Building single-file ISO via ImgBurn (stage 2/2, no live progress)…";
-            runningKind = "imgburn";
+            AddLog((kind == "bd" ? "Blu-ray Full Backup" : "DVD Decrypted ISO") + ": MakeMKV decrypt complete (stage 2/2)");
+            runningKind = "iso";
             isRunning = true;
-            progressPercent = null;
+            progressPercent = 0;
             StateHasChanged();
 
-            var imgBurnResult = await Task.Run(() => ImgBurnService.BuildSingleIso(imgBurnExe, decryptTarget, outputFolder, baseName));
+            var isoPath = Path.Combine(outputFolder, $"{baseName}.iso");
+
+            // Beta 6: what did MakeMKV actually produce? Blu-ray (and DVD when it
+            // writes a folder) leaves a VIDEO_TS/BDMV folder we assemble into one
+            // ISO. But a DVD via LibreDrive writes the whole decrypted disc as a
+            // single image FILE -- that already IS the ISO, so we just move it into
+            // place and skip the folder-to-ISO build entirely. (This is what finally
+            // makes DVD end with a single .iso like the Blu-ray path.)
+            var payloadDir = FindDecryptedPayload(decryptTarget, outputFolder);
+            var singleImage = payloadDir is null ? FindBackupImageFile(decryptTarget, outputFolder) : null;
+
+            if (singleImage is not null)
+            {
+                AddLog($"MakeMKV produced a single-file image ({FormatGb(new FileInfo(singleImage).Length)}): {singleImage}");
+                runningLabel = "Finalizing the ISO…";
+                progressPercent = null;
+                StateHasChanged();
+
+                string? finalImage = null;
+                try
+                {
+                    if (!string.Equals(singleImage, isoPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (File.Exists(isoPath)) File.Delete(isoPath);
+                        File.Move(singleImage, isoPath);
+                    }
+                    finalImage = isoPath;
+                }
+                catch (Exception ex)
+                {
+                    finalImage = File.Exists(isoPath) ? isoPath : singleImage;
+                    AddLog($"[WARNING] Couldn't rename the image to the final name ({ex.Message}); it's at {finalImage}.");
+                }
+
+                // Clear the temp decrypt folders/files, keep only the finished ISO.
+                try
+                {
+                    foreach (var d in Directory.EnumerateDirectories(outputFolder))
+                    { try { Directory.Delete(d, recursive: true); } catch { /* best-effort */ } }
+                    foreach (var f in Directory.EnumerateFiles(outputFolder))
+                    { if (!string.Equals(f, isoPath, StringComparison.OrdinalIgnoreCase)) { try { File.Delete(f); } catch { /* best-effort */ } } }
+                }
+                catch { /* best-effort */ }
+
+                isRunning = false;
+                if (finalImage is not null)
+                {
+                    AddLog($"ISO complete: {finalImage}");
+                    lastOutputFolder = finalImage;
+                    backupResult.OutputFolder = finalImage;   // beta 6: "Backup complete" names the ISO, not the deleted working folder
+                    await VerifyOutput(finalImage, redumpApplies: false);
+                    NotifyIfEnabled(config, true, opLabel, finalImage);
+                    RecordHistory(opLabel, finalImage, lastSha1, lastMd5, lastRedumpMatch);
+                    OnRipSucceeded(config);
+                    AutoEjectIfEnabled(config, DriveLetter);
+                }
+                lastAction = RunFullBackup;
+                StateHasChanged();
+                return;
+            }
+
+            // Folder case (Blu-ray, or DVD when it writes a VIDEO_TS folder): build
+            // a single ISO from the decrypted folder.
+            runningLabel = "Building the single-file ISO (stage 2/2)…";
+            isoProgressText = "Reading the folder…";
+            StateHasChanged();
+
+            var payloadRoot = payloadDir ?? decryptTarget;
+            if (!string.Equals(payloadRoot, decryptTarget, StringComparison.OrdinalIgnoreCase))
+                AddLog($"MakeMKV wrote the decrypted files to: {payloadRoot} -- building the ISO from there.");
+
+            // If MakeMKV left an empty _temp_decrypt behind, drop it so it doesn't
+            // end up inside the ISO.
+            if (!string.Equals(payloadRoot, decryptTarget, StringComparison.OrdinalIgnoreCase))
+            {
+                try { if (Directory.Exists(decryptTarget) && !Directory.EnumerateFileSystemEntries(decryptTarget).Any()) Directory.Delete(decryptTarget); }
+                catch { /* best-effort */ }
+            }
+            // Build to a temp file that is NOT inside the folder being imaged (the
+            // payload can be the movie folder itself), then move it into place so the
+            // growing .iso is never folded back into its own source.
+            var buildTempName = $"{baseName}.__building__";
+            var buildTempIso = Path.Combine(categoryDir, $"{buildTempName}.iso");
+            try { if (File.Exists(buildTempIso)) File.Delete(buildTempIso); } catch { /* best-effort */ }
+
+            isoCts = new CancellationTokenSource();
+            var isoProgress = new System.Progress<ArchivSector_OD.Burning.IsoBuilder.Progress>(p => InvokeAsync(() =>
+            {
+                progressPercent = p.Percent >= 0 ? (int)p.Percent : null;
+                isoProgressText = p.Percent >= 0
+                    ? $"{FormatGb(p.BytesDone)} / {FormatGb(p.TotalBytes)} ({(int)p.Percent}%) · {p.BytesPerSec / (1024 * 1024):0} MB/s{TimeLeft(p.TotalBytes - p.BytesDone, p.BytesPerSec)}"
+                    : p.Phase + "…";
+                StateHasChanged();
+            }));
+            ArchivSector_OD.Burning.IsoBuilder.Result built;
+            try
+            {
+                built = await ArchivSector_OD.Burning.IsoBuilder.BuildAsync(new ArchivSector_OD.Burning.IsoBuilder.Options
+                {
+                    SourceFolder = payloadRoot,
+                    OutputPath = buildTempIso,
+                    // The disc's own label, not the file name -- the file name now
+                    // carries " (1991)", which the 32-character limit chopped to "_1".
+                    VolumeLabel = string.IsNullOrWhiteSpace(VolumeTitle) ? baseName : VolumeTitle,
+                    FileSystem = kind == "bd"
+                        ? ArchivSector_OD.Burning.IsoBuilder.FileSystemChoice.UdfOnly          // Blu-ray's own file system (UDF 2.50)
+                        : ArchivSector_OD.Burning.IsoBuilder.FileSystemChoice.IsoJolietUdf,    // DVD-Video: ISO9660 + Joliet + UDF bridge
+                    Target = ArchivSector_OD.Burning.IsoBuilder.MediaTarget.Any,
+                    BluRay = kind == "bd",                              // UDF 2.50 (BD-66/100 too) for Blu-ray only
+                }, isoProgress, isoCts.Token, line => AddLog(line));
+            }
+            catch (Exception ex) { built = new ArchivSector_OD.Burning.IsoBuilder.Result { Message = ex.Message }; }
+            finally { isoCts.Dispose(); isoCts = null; }
+
+            // The own build failed (not cancelled) and ImgBurn is installed: let ImgBurn try.
+            string? finalIso = built.Ok ? built.IsoPath ?? buildTempIso : null;
+            string? failure = built.Ok ? null : built.Message;
+            if (!built.Ok && !wasCancelled && imgBurnExe is not null)
+            {
+                AddLog($"[WARNING] The ISO couldn't be built ({built.Message}): trying ImgBurn instead");
+                runningLabel = "Building the single-file ISO with ImgBurn (no live progress)…";
+                runningKind = "imgburn";
+                progressPercent = null;
+                StateHasChanged();
+                var imgBurnResult = await Task.Run(() => ImgBurnService.BuildSingleIso(imgBurnExe, payloadRoot, categoryDir, buildTempName));
+                if (imgBurnResult.Success) { finalIso = imgBurnResult.IsoPath; failure = null; }
+                else failure = imgBurnResult.ErrorMessage;
+            }
             isRunning = false;
 
-            if (imgBurnResult.Success)
+            if (wasCancelled)
             {
-                AddLog($"ImgBurn complete: {imgBurnResult.IsoPath}");
-                try { Directory.Delete(decryptTarget, recursive: true); } catch { /* best-effort cleanup */ }
-                lastOutputFolder = imgBurnResult.IsoPath;
-                await VerifyOutput(imgBurnResult.IsoPath!);
-                NotifyIfEnabled(config, true, opLabel, imgBurnResult.IsoPath);
-                RecordHistory(opLabel, imgBurnResult.IsoPath!, lastSha1, lastMd5, lastRedumpMatch);
+                AddLog($"{opLabel}: ISO build cancelled; the decrypted folder is kept: {payloadRoot}");
+                try { if (File.Exists(buildTempIso)) File.Delete(buildTempIso); } catch { /* best-effort */ }
+                trimMessage = "ISO build cancelled: the decrypted folder was kept";
+                lastOutputFolder = payloadRoot;
+                backupResult.OutputFolder = payloadRoot;
+            }
+            else if (finalIso is not null)
+            {
+                // Move the finished ISO from its temp build path to the real name.
+                try
+                {
+                    if (File.Exists(isoPath)) File.Delete(isoPath);
+                    File.Move(finalIso, isoPath);
+                    finalIso = isoPath;
+                }
+                catch (Exception ex)
+                {
+                    AddLog($"[WARNING] Built the ISO but couldn't move it into place ({ex.Message}); it's at {finalIso}.");
+                }
+
+                AddLog($"ISO complete: {finalIso}");
+
+                // Remove the decrypted working files but keep the finished ISO. The
+                // payload can be a _temp_decrypt subfolder (delete it whole) or the
+                // movie folder itself (delete just the VIDEO_TS/BDMV it dropped there).
+                try { if (Directory.Exists(decryptTarget)) Directory.Delete(decryptTarget, recursive: true); } catch { /* best-effort */ }
+                if (!string.Equals(payloadRoot, outputFolder, StringComparison.OrdinalIgnoreCase))
+                {
+                    try { if (Directory.Exists(payloadRoot)) Directory.Delete(payloadRoot, recursive: true); } catch { /* best-effort */ }
+                }
+                else
+                {
+                    foreach (var marker in new[] { "VIDEO_TS", "BDMV" })
+                    {
+                        try { var d = Path.Combine(outputFolder, marker); if (Directory.Exists(d)) Directory.Delete(d, recursive: true); }
+                        catch { /* best-effort */ }
+                    }
+                }
+
+                lastOutputFolder = finalIso;
+                backupResult.OutputFolder = finalIso;   // beta 6: "Backup complete" names the ISO, not the deleted working folder
+                await VerifyOutput(finalIso, redumpApplies: false);
+                NotifyIfEnabled(config, true, opLabel, finalIso);
+                RecordHistory(opLabel, finalIso, lastSha1, lastMd5, lastRedumpMatch);
                 OnRipSucceeded(config);
                 AutoEjectIfEnabled(config, DriveLetter);
             }
             else
             {
-                AddLog($"[WARNING] ImgBurn did not produce a valid ISO: {imgBurnResult.ErrorMessage} -- keeping the decrypted folder instead.");
-                trimMessage = "⚠ ImgBurn step failed -- decrypted folder kept as final output";
-                lastOutputFolder = decryptTarget;
-                NotifyIfEnabled(config, false, opLabel, "ImgBurn step failed, folder kept");
-                RecordHistory(opLabel, decryptTarget);
+                try { if (File.Exists(buildTempIso)) File.Delete(buildTempIso); } catch { /* best-effort */ }
+                AddLog($"[WARNING] No ISO was made: {failure} -- keeping the decrypted folder instead.");
+                trimMessage = "⚠ The ISO couldn't be built: the decrypted folder was kept as the backup";
+                lastOutputFolder = payloadRoot;
+                backupResult.OutputFolder = payloadRoot;
+                NotifyIfEnabled(config, false, opLabel, "ISO build failed, folder kept");
+                RecordHistory(opLabel, payloadRoot);
             }
         }
         else
@@ -2340,7 +3597,10 @@
         if (config.AutoCategorize)
             categoryDir = Path.Combine(categoryDir, "MKV");
         var fallbackName = $"{DriveLetter}_{kindForFolder}_{DateTime.Now:yyyyMMdd_HHmmssfff}";
-        var suggestedName = FileNamingService.BuildOutputName(VolumeTitle, fallbackName);
+        // Beta 6: named after the film the card shows (its TMDB title and
+        // year) when there is one, instead of the disc's label.
+        var suggestedName = FilmNameFromArtwork()
+            ?? WithFetchedYear(FileNamingService.BuildOutputName(VolumeTitle, fallbackName));
 
         // 1. Every film's tracks and name first (beta 4: several films on one
         // disc), so the extracting can then run on its own.
@@ -2486,6 +3746,7 @@
 
             if (result.Success && finalMkvPath is not null)
             {
+                movieOnlyMkvs.Add(finalMkvPath);
                 await VerifyMovieOnlyOutput(finalMkvPath);
             }
 
@@ -2514,6 +3775,106 @@
 
         lastAction = PickMovieOnly;
         StateHasChanged();
+    }
+
+    // Beta 6: the distinct release years among results whose title matches the
+    // top result's exactly (ignoring case and punctuation). More than one means
+    // the title alone is ambiguous. A year typed in the search ("(1991)") already
+    // picks the version, so then there's nothing to ask.
+    private static List<string> SameTitleVersions(List<MetadataFetchService.MetadataResult> results, string query)
+    {
+        if (results.Count < 2 || MetadataFetchService.SplitYear(query).Year is not null) return new();
+        static string Norm(string t) => new string((t ?? "").ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
+        var want = Norm(results[0].Title);
+        return results.Where(r => Norm(r.Title) == want && !string.IsNullOrWhiteSpace(r.Year))
+                      .Select(r => r.Year.Trim())
+                      .Distinct()
+                      .OrderBy(y => y)
+                      .ToList();
+    }
+
+    // Beta 6: show the release year beside a fetched title so remakes are
+    // distinguishable (e.g. Beauty and the Beast 1991 vs the 2017 live-action).
+    private static string CoverTitle(MetadataFetchService.MetadataResult m)
+        => string.IsNullOrWhiteSpace(m.Year) ? m.Title : $"{m.Title} ({m.Year})";
+
+    // Beta 6: fold the fetched movie's year into the output name so the two
+    // versions don't collide on disk. Movie categories only, and only when the
+    // fetched artwork actually carries a year the name doesn't already contain.
+    // Beta 6: "Escape Plan - The Extractors (2019)" from the film the card
+    // shows (cached TMDB title and year), ready for a file name: a colon,
+    // which Windows doesn't allow, becomes " - " (the way Plex and Jellyfin
+    // like film names). Null when the card has no film yet.
+    private string? FilmNameFromArtwork()
+    {
+        if (Category != DiscCategory.Dvd && Category != DiscCategory.BluRay) return null;
+        var title = cachedArt?.Metadata?.Title;
+        if (string.IsNullOrWhiteSpace(title)) return null;
+        var name = FileNamingService.SanitizeFilename(System.Text.RegularExpressions.Regex.Replace(title.Trim(), @"\s*:\s*", " - "));
+        var year = cachedArt?.Metadata?.Year?.Trim();
+        if (!string.IsNullOrWhiteSpace(year) && System.Text.RegularExpressions.Regex.IsMatch(year, @"^(18|19|20)\d{2}$") && !name.Contains(year))
+            name = $"{name} ({year})";
+        return name;
+    }
+
+    private string WithFetchedYear(string baseName)
+    {
+        if (Category != DiscCategory.Dvd && Category != DiscCategory.BluRay) return baseName;
+        var year = cachedArt?.Metadata?.Year;
+        if (string.IsNullOrWhiteSpace(year)) return baseName;
+        if (baseName.Contains(year)) return baseName;
+        return $"{baseName} ({year})";
+    }
+
+    // Beta 6: when MakeMKV writes the decrypted disc as one big image file
+    // (DVD via LibreDrive) instead of a VIDEO_TS/BDMV folder, locate that file:
+    // the expected path if it's a file, else the largest file (>= 256 MB) found
+    // anywhere under the output folder. Null if there's no such single image.
+    private static string? FindBackupImageFile(string preferred, string searchRoot)
+    {
+        try
+        {
+            if (File.Exists(preferred)) return preferred;
+            if (!Directory.Exists(searchRoot)) return null;
+
+            string? best = null;
+            long bestSize = 256L * 1024 * 1024;   // ignore small odds and ends
+            foreach (var f in Directory.EnumerateFiles(searchRoot, "*", SearchOption.AllDirectories))
+            {
+                try { var len = new FileInfo(f).Length; if (len > bestSize) { bestSize = len; best = f; } }
+                catch { /* skip unreadable */ }
+            }
+            return best;
+        }
+        catch { return null; }
+    }
+
+    // Beta 6: MakeMKV decides where it drops the decrypted VIDEO_TS (DVD) or
+    // BDMV (Blu-ray) -- usually the folder we hand it, but for a DVD it may
+    // write straight into the parent movie folder instead. Return the folder
+    // that directly contains that structure: the preferred temp folder if it
+    // already holds it, otherwise the first VIDEO_TS/BDMV found anywhere under
+    // the output folder. Null if no disc structure turns up at all.
+    private static string? FindDecryptedPayload(string preferred, string searchRoot)
+    {
+        static bool HasStructure(string d) =>
+            Directory.Exists(d) &&
+            (Directory.Exists(Path.Combine(d, "VIDEO_TS")) || Directory.Exists(Path.Combine(d, "BDMV")));
+
+        if (HasStructure(preferred)) return preferred;
+
+        if (Directory.Exists(searchRoot))
+        {
+            foreach (var marker in new[] { "VIDEO_TS", "BDMV" })
+            {
+                foreach (var hit in Directory.EnumerateDirectories(searchRoot, marker, SearchOption.AllDirectories))
+                {
+                    var parent = Path.GetDirectoryName(hit);
+                    if (!string.IsNullOrEmpty(parent)) return parent;
+                }
+            }
+        }
+        return null;
     }
 
     private static async Task CleanUpCancelledFolder(string folder)
@@ -2546,9 +3907,17 @@
         if (previousMediaPresent && !MediaPresent)
         {
             burnedDiscInDrive = false;
+            // Beta 6: the last Movie-Only's MKVs (and the SRT result) outlive the
+            // disc: they're on the hard drive, and Auto-eject takes the disc out
+            // as soon as the rip is done.
+            var keepMkvs = movieOnlyMkvs;
+            var keepSrt = (srtMessage, srtColour);
             ResetResultState();
+            movieOnlyMkvs = keepMkvs;
+            (srtMessage, srtColour) = keepSrt;
             lastAction = null;
             cachedArt = null;
+            artVersionsFound = 0;
             coverDataUri = null;
             showMetadataDetails = false;
             BatchSyncService.RemoveQueued(DriveLetter);
@@ -2574,12 +3943,21 @@
                 // Generic labels (DVD_ROM, PS4VOLUME...) are shared by many
                 // discs, so saved art is only loaded under a real name or
                 // a serial -- otherwise one game's cover showed for all.
-                cachedArt = ArtCacheKey is null ? null : MetadataFetchService.GetCachedArt(ArtCacheKey);
+                artVersionsFound = 0;
+                cachedArt = ArtCacheKey is null ? null : MetadataFetchService.GetCachedArtResolved(ArtCacheKey, DiscTag, ArtSubfolder);
+                // Beta 6: no match by label (or no usable label, like DVD_ROM)? Try
+                // the disc's own ID -- once art is picked for a disc it sticks.
+                if (cachedArt is null && DiscIdForLookup is string discId)
+                    cachedArt = MetadataFetchService.FindCachedArtByDiscId(discId, ArtSubfolder);
                 LoadCoverDataUri();
 
                 if (!hasCachedCover && (Category == DiscCategory.BluRay || Category == DiscCategory.Dvd))
                 {
                     _ = AutoFetchArtSilently();
+                }
+                else if (!hasCachedCover && Category == DiscCategory.Game)
+                {
+                    _ = AutoFetchGameArt(VolumeTitle);
                 }
 
                 _ = TryAutoStart();
