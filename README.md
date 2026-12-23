@@ -4,6 +4,10 @@ Developed by **ArchivSect1986**, **ArchivSector-OD** is a powerful automation fr
 
 **Inspiration:** ArchivSector-OD's concept was inspired by [SabreTools' Media Preservation Frontend (MPF)](https://github.com/SabreTools/MPF), an open-source Redumper/Aaru/DiscImageCreator GUI for disc preservation. ArchivSector-OD is an independently-built project with its own codebase (no code, assets, or binaries shared between the two), distinguished by MakeMKV-driven AACS/BD+ decryption for protected Blu-ray/4K UHD content — a capability outside the scope of MPF's raw-dump-focused backends.
 
+▶️ **[Watch the 3-minute v4.0 preview on YouTube](https://youtu.be/5cqlBl-13yk)**: a Blu-ray backed up to one ISO, a Movie-Only MKV with SRT subtitles, the burn queue with verify, a music CD and TargetFill, all in one free app.
+
+⬇️ **[Download the latest version](https://github.com/ArchivSect1986/ArchivSector-OD/releases/latest)** (free, no installer).
+
 ---
 
 ## 🚀 Key Features
