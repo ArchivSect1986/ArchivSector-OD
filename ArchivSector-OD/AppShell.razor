@@ -339,6 +339,9 @@
 
         await CheckShortcutsAsync();
 
+        // v4.0.1: the first start on a newer version shows what's new in it.
+        _ = WhatsNewWindow.ShowIfUpdatedAsync();
+
         if (!ConfigService.Load().CheckForUpdatesOnStartup) return;
 
         await Task.Delay(TimeSpan.FromSeconds(4));
