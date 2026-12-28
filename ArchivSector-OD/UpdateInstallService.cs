@@ -85,12 +85,9 @@ namespace ArchivSector_OD
         // whole update. Returns without doing anything if the user says no.
         public static async Task OfferAndRunAsync(UpdateCheckService.UpdateResult result, Window? owner)
         {
-            var answer = Ask(owner,
-                $"{result.Message}\n\nUpdate now? The app will close, install the new version and reopen " +
-                "by itself. Your settings, history and artwork are kept.\n\n" +
-                "(You can turn off this check in Settings.)",
-                "Update Available", MessageBoxButton.YesNo, MessageBoxImage.Information);
-            if (answer != MessageBoxResult.Yes) return;
+            // v4.0.1: the new version's release notes are shown with the
+            // question, so people see what they're getting first.
+            if (!await WhatsNewWindow.AskToUpdateAsync(result, owner)) return;
 
             await RunAsync(result, owner);
         }

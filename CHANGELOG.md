@@ -14,6 +14,7 @@ Small fixes and polish for v4.0.
 
 ### ✨ Added
 * **🎉 What's new after an update:** the first time the app starts on a newer version (after a one-click update or a new zip), a window shows that version's release notes from GitHub, once, with a link to the full notes. A new install doesn't show it, and with no internet it still says which version it is, with the link.
+* **📄 Release notes before updating:** when Check for Updates (or the start-up check) finds a newer version, its release notes are shown with the Update now / Not now question, so you see what you're getting first.
 
 ### ✅ Tested
 * **SRT subtitles from a Blu-ray:** 📝 Make SRT read a Blu-ray MKV's PGS subtitles with Subtitle Edit 4's OCR (only DVD VobSub subtitles had been tried before v4.0).

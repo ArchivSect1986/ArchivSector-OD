@@ -47,6 +47,10 @@ namespace ArchivSector_OD
             public string ReleaseUrl = "";
             public string Message = "";
 
+            // v4.0.1: the release notes (GitHub's Markdown), shown before
+            // updating. Empty when the release has none.
+            public string Notes = "";
+
             // The release's .zip download, for installing it in place.
             // Empty when the release has no .zip attached.
             public string DownloadUrl = "";
@@ -106,6 +110,7 @@ namespace ArchivSector_OD
                         LatestVersion = Display(latest),
                         ReleaseUrl = url,
                         Message = $"Version {Display(latest)} is available (you have {CurrentVersionDisplay}).",
+                        Notes = root.TryGetProperty("body", out var b) && b.ValueKind == JsonValueKind.String ? b.GetString() ?? "" : "",
                     };
                     ReadZipAsset(root, result);
                     return result;

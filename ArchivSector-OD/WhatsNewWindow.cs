@@ -14,6 +14,9 @@ namespace ArchivSector_OD
     // A new install doesn't get it (there's nothing to compare with), and
     // with no internet it still says which version it is, with a link to
     // the notes. Built in code (no XAML file); colours come from the theme.
+    //
+    // The same window asks "Update now?" when Check for Updates (or the
+    // start-up check) finds a newer version, with that version's notes.
     public sealed class WhatsNewWindow : Window
     {
         private static readonly HttpClient Http = CreateClient();
@@ -60,7 +63,12 @@ namespace ArchivSector_OD
                 var (notes, url) = await FetchNotesAsync(tag);
                 Application.Current?.Dispatcher.Invoke(() =>
                 {
-                    var w = new WhatsNewWindow(UpdateCheckService.CurrentVersionDisplay, notes, url);
+                    var w = new WhatsNewWindow(
+                        $"🎉 Updated to v{UpdateCheckService.CurrentVersionDisplay}",
+                        notes is null
+                            ? "The release notes couldn't be loaded just now (no internet?). They're on GitHub:"
+                            : "Here's what's new in this version.",
+                        notes, url, offerUpdate: false);
                     var owner = Application.Current.MainWindow;
                     if (owner is not null && owner.IsVisible) w.Owner = owner;
                     w.Show();
@@ -84,6 +92,34 @@ namespace ArchivSector_OD
             catch { return false; }
         }
 
+        /// <summary>
+        /// Shows a newer version's notes and asks whether to update now.
+        /// True when Update now was clicked. Opened with Show(), like every
+        /// other window in the app, and waited for here.
+        /// </summary>
+        public static Task<bool> AskToUpdateAsync(UpdateCheckService.UpdateResult result, Window? owner)
+        {
+            string? notes = string.IsNullOrWhiteSpace(result.Notes) ? null : result.Notes;
+            string url = string.IsNullOrWhiteSpace(result.ReleaseUrl)
+                ? $"https://github.com/{UpdateCheckService.GitHubRepo}/releases/latest"
+                : result.ReleaseUrl;
+            var w = new WhatsNewWindow(
+                $"⬆ v{result.LatestVersion} is available",
+                $"You have v{UpdateCheckService.CurrentVersionDisplay}. Update now? The app will close, install the new " +
+                "version and reopen by itself. Your settings, history and artwork are kept. " +
+                "(You can turn off the start-up check in Settings.)" +
+                (notes is null ? "" : "\n\nWhat's new:"),
+                notes, url, offerUpdate: true);
+            if (owner is not null && owner.IsVisible) w.Owner = owner;
+            else w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            w.Show();
+            w.Activate();
+            return w.answer.Task;
+        }
+
+        // Update now (true) or Not now / closed (false), in update mode.
+        private readonly TaskCompletionSource<bool> answer = new();
+
         private static async Task<(string? Notes, string Url)> FetchNotesAsync(string tag)
         {
             string url = $"https://github.com/{UpdateCheckService.GitHubRepo}/releases/tag/{tag}";
@@ -100,9 +136,10 @@ namespace ArchivSector_OD
             catch { return (null, url); }
         }
 
-        private WhatsNewWindow(string version, string? notes, string url)
+        private WhatsNewWindow(string heading, string subtitle, string? notes, string url, bool offerUpdate)
         {
-            Title = "ArchivSector-OD - What's new";
+            Title = offerUpdate ? "ArchivSector-OD - Update available" : "ArchivSector-OD - What's new";
+            Closed += (_, _) => answer.TrySetResult(false);
             Width = 640; Height = 600; MinWidth = 420; MinHeight = 300;
             string shownTheme = WpfTheme.Apply(this);
             SetResourceReference(BackgroundProperty, "Bg");
@@ -118,13 +155,11 @@ namespace ArchivSector_OD
             var root = new DockPanel { Margin = new Thickness(20, 16, 20, 16) };
 
             var head = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
-            var title = new TextBlock { Text = $"🎉 Updated to v{version}", FontSize = 22, FontWeight = FontWeights.SemiBold };
+            var title = new TextBlock { Text = heading, FontSize = 22, FontWeight = FontWeights.SemiBold };
             title.SetResourceReference(TextBlock.ForegroundProperty, "Text");
             var sub = new TextBlock
             {
-                Text = notes is null
-                    ? "The release notes couldn't be loaded just now (no internet?). They're on GitHub:"
-                    : "Here's what's new in this version.",
+                Text = subtitle,
                 TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0)
             };
             sub.SetResourceReference(TextBlock.ForegroundProperty, "TextSec");
@@ -139,11 +174,24 @@ namespace ArchivSector_OD
             {
                 try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
             };
-            var ok = new Button { Content = "OK", MinWidth = 90, IsDefault = true, IsCancel = true };
-            ok.SetResourceReference(StyleProperty, "AccentButton");
-            ok.Click += (_, _) => Close();
             buttons.Children.Add(full);
-            buttons.Children.Add(ok);
+            if (offerUpdate)
+            {
+                var later = new Button { Content = "Not now", MinWidth = 90, IsCancel = true, Margin = new Thickness(0, 0, 8, 0) };
+                later.Click += (_, _) => Close();
+                var update = new Button { Content = "⬆ Update now", MinWidth = 110, IsDefault = true };
+                update.SetResourceReference(StyleProperty, "AccentButton");
+                update.Click += (_, _) => { answer.TrySetResult(true); Close(); };
+                buttons.Children.Add(later);
+                buttons.Children.Add(update);
+            }
+            else
+            {
+                var ok = new Button { Content = "OK", MinWidth = 90, IsDefault = true, IsCancel = true };
+                ok.SetResourceReference(StyleProperty, "AccentButton");
+                ok.Click += (_, _) => Close();
+                buttons.Children.Add(ok);
+            }
             DockPanel.SetDock(buttons, Dock.Bottom);
             root.Children.Add(buttons);
 
