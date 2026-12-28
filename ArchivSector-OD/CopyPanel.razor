@@ -552,6 +552,9 @@
         summaryStopped = stopped && failed == 0;
         LogService.Write($"{src}:", "Copy finished: " + summary);
         try { if (ConfigService.Load().SoundAlerts) System.Media.SystemSounds.Exclamation.Play(); } catch { }
+        NotificationService.JobFinished(   // v4.0.1
+            summaryOk ? "Copy complete" : summaryStopped ? "Copy stopped" : "Copy finished with problems",
+            $"{src}: {summary}");
         Ui();
     }
 

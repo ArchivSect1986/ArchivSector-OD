@@ -235,6 +235,10 @@
             running = false;
         }
         try { if (ConfigService.Load().SoundAlerts) System.Media.SystemSounds.Exclamation.Play(); } catch { }
+        if (result is not null)   // v4.0.1
+            NotificationService.JobFinished(
+                result.Ok ? "Verify complete" : result.Cancelled ? "Verify stopped" : "Verify found problems",
+                $"{letter}: {result.Message}");
         if (!disposed) StateHasChanged();
     }
 

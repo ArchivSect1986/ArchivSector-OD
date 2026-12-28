@@ -684,6 +684,9 @@ else if (state == State.Done && result is not null)
         await BusyChanged.InvokeAsync(false);
         await BurnFinished.InvokeAsync(r.Burned);
         try { if (ConfigService.Load().SoundAlerts) System.Media.SystemSounds.Exclamation.Play(); } catch { }
+        NotificationService.JobFinished(   // v4.0.1
+            r.Burned ? (r.Verified == false ? "Burn finished with problems" : "Burn complete") : r.Cancelled ? "Burn stopped" : "Burn failed",
+            $"{DriveLetter.TrimEnd(':')}: {r.Message}");
         StateHasChanged();
     }
 

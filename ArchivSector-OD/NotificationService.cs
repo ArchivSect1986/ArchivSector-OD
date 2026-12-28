@@ -12,6 +12,22 @@ namespace ArchivSector_OD
     // swallowed, matching the Python app's own behavior exactly.
     public static class NotificationService
     {
+        /// <summary>
+        /// v4.0.1: a Windows notification when a burn, burn queue, verify or
+        /// copy finishes, if "Show a Windows notification" is on in Settings
+        /// (the same setting as for rips). Shown in the background, so the
+        /// job's own screen never waits for it.
+        /// </summary>
+        public static void JobFinished(string title, string message)
+        {
+            try
+            {
+                if (!ConfigService.Load().ToastNotifications) return;
+                _ = Task.Run(() => Show("ArchivSector-OD — " + title, message));
+            }
+            catch { }
+        }
+
         public static void Show(string title, string message)
         {
             try

@@ -778,6 +778,7 @@
         summaryStopped = clean && left > 0 && userStopped;
         LogService.Write($"{letter}:", "Burn queue finished: " + summary);
         try { if (ConfigService.Load().SoundAlerts) System.Media.SystemSounds.Exclamation.Play(); } catch { }
+        NotificationService.JobFinished(summaryOk ? "Burn queue finished" : "Burn queue stopped", $"{letter}: {summary}");   // v4.0.1
         Ui();
         // The Burn tab still shows the drive as "in use" from its last scan.
         if (!disposed) await Finished.InvokeAsync(letter);

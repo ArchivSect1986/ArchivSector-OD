@@ -80,7 +80,7 @@
                 <div class="bay-art-tile fp-art">
                     @if (coverDataUri is not null)
                     {
-                        <img src="@coverDataUri" alt="Cover art" />
+                        <img src="@coverDataUri" alt="Cover art" class="bay-art-zoom" title="Click to see it full size" @onclick="OpenLargeCover" />
                     }
                     else if (Category == DiscCategory.Game)
                     {
@@ -161,7 +161,7 @@
                 <div class="bay-art-tile cd-art">
                     @if (coverDataUri is not null)
                     {
-                        <img src="@coverDataUri" alt="Cover art" />
+                        <img src="@coverDataUri" alt="Cover art" class="bay-art-zoom" title="Click to see it full size" @onclick="OpenLargeCover" />
                     }
                     else if (Category == DiscCategory.Game)
                     {
@@ -330,7 +330,7 @@
             <div class="bay-art-tile">
                 @if (coverDataUri is not null)
                 {
-                    <img src="@coverDataUri" alt="Cover art" />
+                    <img src="@coverDataUri" alt="Cover art" class="bay-art-zoom" title="Click to see it full size" @onclick="OpenLargeCover" />
                 }
                 else
                 {
@@ -758,7 +758,43 @@
     </div>
 }
 
+@* v4.0.1: the cover full size, opened by clicking the small one in the bay.
+   A click anywhere or Esc closes it. *@
+@if (showLargeCover && coverDataUri is not null)
+{
+    <div class="modal-backdrop cover-view" tabindex="0" @ref="largeCoverView"
+         @onclick="CloseLargeCover" @onkeydown="LargeCoverKey">
+        <img src="@coverDataUri" alt="Cover art" />
+        <span class="cover-view-hint">Click anywhere or press Esc to close</span>
+    </div>
+}
+
 @code {
+    // v4.0.1: the full-size cover view.
+    private bool showLargeCover, focusLargeCover;
+    private ElementReference largeCoverView;
+
+    private void OpenLargeCover()
+    {
+        if (coverDataUri is null) return;
+        showLargeCover = true;
+        focusLargeCover = true;   // so Esc reaches it
+    }
+
+    private void CloseLargeCover() => showLargeCover = false;
+
+    private void LargeCoverKey(KeyboardEventArgs e)
+    {
+        if (e.Key is "Escape" or "Enter" or " ") showLargeCover = false;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!focusLargeCover || !showLargeCover) return;
+        focusLargeCover = false;
+        try { await largeCoverView.FocusAsync(); } catch { }
+    }
+
     [Parameter]
     public string DriveLetter { get; set; } = "?";
 

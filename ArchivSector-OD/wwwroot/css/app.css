@@ -1019,6 +1019,44 @@ body {
         object-fit: cover;
     }
 
+    /* v4.0.1: a real cover fills the tile edge to edge, like a case,
+       instead of sitting inside the placeholder's padding. */
+    .bay-art-tile:has(> img) {
+        padding: 0;
+        gap: 0;
+    }
+
+        .bay-art-tile:has(> img) img {
+            display: block;
+        }
+
+    /* v4.0.1: click the cover to see it full size. */
+    .bay-art-tile img.bay-art-zoom {
+        cursor: zoom-in;
+    }
+
+.cover-view {
+    flex-direction: column;
+    gap: 12px;
+    cursor: zoom-out;
+    outline: none;
+    background: rgba(0, 0, 0, 0.8);
+}
+
+    .cover-view img {
+        max-width: 90vw;
+        max-height: 85vh;
+        object-fit: contain;
+        border-radius: 8px;
+        box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+    }
+
+.cover-view-hint {
+    color: #e5e9f5;
+    font-size: 12px;
+    opacity: 0.75;
+}
+
     .bay-art-tile .bay-art-icon {
         font-size: 22px;
         opacity: 0.7;
