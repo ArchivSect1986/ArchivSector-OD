@@ -9,6 +9,7 @@ All notable changes to **ArchivSector-OD** will be documented in this file. This
 Small fixes and polish for v4.0.
 
 ### 🔧 Changed
+* **A new app icon:** a blue disc with the A of ArchivSector-OD and one sector lit up, drawn sharp at every size Windows uses (from 16 to 256 pixels) with real transparency. The old one had a grey checkerboard printed into it, which showed as a grey box on the taskbar and desktop, and text too small to read.
 * **Title bars in the theme's colours:** the main window and every separate window (Settings, History, ISO Verifier, the Live log pop-out, the pickers) had a white Windows title bar above a dark theme. The bar is now dark or light to match the theme, and on Windows 11 it takes the theme's own background and text colours. It changes with the theme picked in 🎨.
 
 ### ✅ Tested
