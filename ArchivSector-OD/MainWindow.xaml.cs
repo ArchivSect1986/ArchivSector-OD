@@ -268,6 +268,9 @@ namespace ArchivSector_OD
         protected override void OnSourceInitialized(EventArgs e)
         {
             base.OnSourceInitialized(e);
+            // v4.0.1: the title bar in the start theme's colours (the 🎨 menu
+            // changes it afterwards, in AppShell.SetTheme).
+            try { WpfTheme.TitleBarFor(this, AppShell.PickStartTheme(ConfigService.Load())); } catch { }
             IntPtr hwnd;
             try { hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle; }
             catch { return; }

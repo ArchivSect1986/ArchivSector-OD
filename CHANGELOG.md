@@ -4,6 +4,18 @@ All notable changes to **ArchivSector-OD** will be documented in this file. This
 
 ---
 
+## v4.0.1 - in progress (planned for 2027-01-08)
+
+Small fixes and polish for v4.0.
+
+### 🔧 Changed
+* **Title bars in the theme's colours:** the main window and every separate window (Settings, History, ISO Verifier, the Live log pop-out, the pickers) had a white Windows title bar above a dark theme. The bar is now dark or light to match the theme, and on Windows 11 it takes the theme's own background and text colours. It changes with the theme picked in 🎨.
+
+### ✅ Tested
+* **SRT subtitles from a Blu-ray:** 📝 Make SRT read a Blu-ray MKV's PGS subtitles with Subtitle Edit 4's OCR (only DVD VobSub subtitles had been tried before v4.0).
+
+---
+
 ## v4.0.0 - 2026-12-18
 
 **ArchivSector-OD v4.0**, the finished version of the six betas below, and the biggest update yet: ArchivSector-OD now **burns discs too**, with its own disc writer, so backing up a disc, burning it and checking it all happen in one program. Everything below is new since **v3.4**, and every beta's own entry lists it in full.

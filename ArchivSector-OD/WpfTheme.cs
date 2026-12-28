@@ -67,6 +67,7 @@ namespace ArchivSector_OD
             }
             try { w.FontFamily = new FontFamily(font + ", Segoe UI"); } catch { }
             w.SetResourceReference(Window.BackgroundProperty, "Bg");
+            SetTitleBar(w, ColourOf(w.Resources["Bg"], "#0a1022"), ColourOf(w.Resources["Text"], "#e5e9f5"));
             return id;
         }
 
@@ -115,6 +116,77 @@ namespace ArchivSector_OD
         [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
         private const int DWMWA_CLOAK = 13;
+
+        // v4.0.1: the title bar in the theme's colours, instead of a white bar
+        // above a dark window. Windows 10 and 11 get a dark or light title bar
+        // to match the theme; Windows 11 also takes the theme's own background
+        // and text colours for it. Older Windows just keeps its usual bar.
+        // Used by every themed window (through ApplyColours) and, through
+        // TitleBarFor, by the main window when it opens and when the theme is
+        // changed in the 🎨 menu.
+        private const int DWMWA_USE_IMMERSIVE_DARK_MODE = 20, DWMWA_USE_IMMERSIVE_DARK_MODE_OLD = 19;
+        private const int DWMWA_CAPTION_COLOR = 35, DWMWA_TEXT_COLOR = 36;
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Window, Tuple<Color, Color>> titleBars = new();
+
+        /// <summary>Gives a window's title bar the colours of the theme with this id.</summary>
+        public static void TitleBarFor(Window? w, string themeId)
+        {
+            if (w is null) return;
+            try
+            {
+                var vars = ReadVars(themeId);
+                Color bg = ColourOf(ToBrush(vars.TryGetValue("bg-root", out var b) ? b : "#0a1022"), "#0a1022");
+                Color text = ColourOf(ToBrush(vars.TryGetValue("text-primary", out var t) ? t : "#e5e9f5"), "#e5e9f5");
+                SetTitleBar(w, bg, text);
+            }
+            catch { /* the title bar stays as it is */ }
+        }
+
+        private static Color ColourOf(object? brush, string fallback)
+        {
+            if (brush is SolidColorBrush s) return s.Color;
+            try { return (Color)ColorConverter.ConvertFromString(fallback); }
+            catch { return Colors.Black; }
+        }
+
+        private static void SetTitleBar(Window w, Color bg, Color text)
+        {
+            try
+            {
+                titleBars.AddOrUpdate(w, Tuple.Create(bg, text));
+                var hwnd = new System.Windows.Interop.WindowInteropHelper(w).Handle;
+                if (hwnd != IntPtr.Zero) { PaintTitleBar(hwnd, bg, text); return; }
+                // Not shown yet: paint it as soon as the window has its handle
+                // (with the colours set last, in case the theme changes first).
+                EventHandler? onSource = null;
+                onSource = (_, _) =>
+                {
+                    w.SourceInitialized -= onSource;
+                    if (!titleBars.TryGetValue(w, out var c)) return;
+                    var h = new System.Windows.Interop.WindowInteropHelper(w).Handle;
+                    if (h != IntPtr.Zero) PaintTitleBar(h, c.Item1, c.Item2);
+                };
+                w.SourceInitialized += onSource;
+            }
+            catch { /* the title bar stays as it is */ }
+        }
+
+        private static void PaintTitleBar(IntPtr hwnd, Color bg, Color text)
+        {
+            try
+            {
+                double luminance = (0.2126 * bg.R + 0.7152 * bg.G + 0.0722 * bg.B) / 255.0;
+                int dark = luminance < 0.5 ? 1 : 0;
+                if (DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, ref dark, sizeof(int)) != 0)
+                    DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE_OLD, ref dark, sizeof(int));
+                // COLORREF is 0x00BBGGRR. Windows 10 ignores these two.
+                int caption = bg.R | (bg.G << 8) | (bg.B << 16);
+                int textColour = text.R | (text.G << 8) | (text.B << 16);
+                DwmSetWindowAttribute(hwnd, DWMWA_CAPTION_COLOR, ref caption, sizeof(int));
+                DwmSetWindowAttribute(hwnd, DWMWA_TEXT_COLOR, ref textColour, sizeof(int));
+            }
+            catch { /* the title bar stays as it is */ }
+        }
 
         private static bool SetCloak(IntPtr hwnd, bool on)
         {

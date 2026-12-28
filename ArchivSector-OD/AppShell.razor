@@ -731,6 +731,13 @@
         }
         ConfigService.Save(fresh);
         config = fresh;
+        // v4.0.1: the main window's title bar follows the theme.
+        try
+        {
+            var app = System.Windows.Application.Current;
+            if (app is not null) _ = app.Dispatcher.InvokeAsync(() => WpfTheme.TitleBarFor(app.MainWindow, theme));
+        }
+        catch { }
     }
 
     private void PickTheme(string theme)
