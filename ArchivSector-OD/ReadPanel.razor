@@ -367,7 +367,7 @@
             Retries = retries,
             ContinueOnErrors = continueOnErrors,
         };
-        var reporter = new Progress<DiscReader.Progress>(p => { progress = p; if (!disposed) InvokeAsync(StateHasChanged); });
+        var reporter = new Progress<DiscReader.Progress>(p => { progress = p; RipActivity.SetProgress(letter, p.Percent); if (!disposed) InvokeAsync(StateHasChanged); });
 
         // The drive is ours while it reads: the bays and the Burn tab leave it alone.
         RipActivity.Set(letter, "read", true);
@@ -430,6 +430,7 @@
                 Remaining = p.Remaining,
                 BadSectors = p.BadSectors,
             };
+            RipActivity.SetProgress(letter, p.Percent);   // v4.0.1: taskbar button
             if (!disposed) InvokeAsync(StateHasChanged);
         });
         int applied = t.HasAudio ? readOffset : 0;

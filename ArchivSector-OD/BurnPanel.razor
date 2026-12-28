@@ -652,6 +652,7 @@ else if (state == State.Done && result is not null)
         var reporter = new Progress<BurnEngine.Progress>(p => InvokeAsync(() =>
         {
             progress = p;
+            RipActivity.SetProgress(DriveLetter, p.Percent);   // v4.0.1: taskbar button
             // Our own writer handed over to another program: stopping that one isn't harmless.
             if (p.Phase.StartsWith("Switching to")) { runningDirect = false; resultSwitched = true; }
             StateHasChanged();

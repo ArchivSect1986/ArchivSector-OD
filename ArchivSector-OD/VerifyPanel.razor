@@ -214,7 +214,7 @@
         result = null;
         resultIsCue = isCue;
         cts = new CancellationTokenSource();
-        var reporter = new Progress<BurnEngine.VerifyProgress>(p => { progress = p; if (!disposed) InvokeAsync(StateHasChanged); });
+        var reporter = new Progress<BurnEngine.VerifyProgress>(p => { progress = p; RipActivity.SetProgress(letter, p.Percent); if (!disposed) InvokeAsync(StateHasChanged); });
         RipActivity.Set(letter, "verify-disc", true);
         try
         {

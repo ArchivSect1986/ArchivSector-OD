@@ -991,7 +991,13 @@
 
     private long targetBytes = 0;
     private long writtenBytes = 0;
-    private int? progressPercent = null;
+    // v4.0.1: also shown on the app's taskbar button.
+    private int? _progressPercent = null;
+    private int? progressPercent
+    {
+        get => _progressPercent;
+        set { _progressPercent = value; if (DriveLetter.Length > 0) RipActivity.SetProgress(DriveLetter, value); }
+    }
     private string? progressFolder = null;
     private Timer? progressTimer;
     // Beta 6: timing for the progress line (elapsed, speed, time left).

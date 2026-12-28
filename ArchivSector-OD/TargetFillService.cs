@@ -1497,7 +1497,12 @@ namespace ArchivSector_OD
         private static void Release(object? com)
         {
             if (com is null) return;
-            try { Marshal.FinalReleaseComObject(com); } catch { }
+            // v4.0.1: ReleaseComObject, not FinalReleaseComObject. Windows can give
+            // TargetFill and Build ISO the same image-engine object when both run
+            // at once, sharing one .NET wrapper; FinalRelease would cut it off for
+            // the other one too ("COM object that has been separated from its
+            // underlying RCW cannot be used").
+            try { Marshal.ReleaseComObject(com); } catch { }
         }
 
         // Grows (delta > 0) or trims (delta < 0) the filler in dir by delta

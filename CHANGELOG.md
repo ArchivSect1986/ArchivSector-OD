@@ -4,7 +4,7 @@ All notable changes to **ArchivSector-OD** will be documented in this file. This
 
 ---
 
-## v4.0.1 - in progress (planned for 2027-01-08)
+## v4.0.5 - in progress (planned for 2027-01-08)
 
 Small fixes and polish for v4.0.
 
@@ -19,6 +19,12 @@ Small fixes and polish for v4.0.
 * **🖱 More drag and drop:** an image can now be dragged from File Explorer onto a drive bay's burn box (ISO, BIN/CUE or .dvd), the Verify card (ISO or BIN/CUE) and the ISO Verifier window (an ISO or a whole folder), as well as the burn queue, Music CD and AccurateRip. A ✖ Remove button takes a wrongly chosen image or folder off the Verify card and the ISO Verifier.
 * **🔔 Windows notifications for burns, verifies and copies:** with "Show a Windows notification" on in Settings, a burn, a burn queue, Verify disc and Copy disc now show one when they finish (before, only rips did). They already played the finished sound.
 * **🖼 Cover art in the drive bays:** a cover now fills its tile edge to edge (no frame around it), and clicking it opens the full-size cover. Click anywhere or press Esc to close it.
+* **📊 Progress on the taskbar button:** while a rip, burn, burn queue, verify, copy, read or erase runs, the app's taskbar button fills up with its progress, like a File Explorer copy (a moving bar when how far along isn't known). With several drives busy, it shows their average.
+* **⌨ Keyboard shortcuts:** F5 re-reads the drives (Drive Bays or Burn tab), Ctrl+1 / Ctrl+2 / Ctrl+3 switch to Drive Bays / Burn / TargetFill, Ctrl+S opens Settings, Ctrl+H History and Ctrl+L the live log in its own window. Hover over a tab or button to see its shortcut. F5 also no longer reloads the app's page.
+* **📑 Opens on the last tab:** the app now opens on the tab you used last (Drive Bays, Burn or TargetFill).
+
+### 🐞 Fixed
+* **"COM object that has been separated from its underlying RCW cannot be used" on the Burn tab:** when the Burn tab read the drives at the same moment as a drive bay checked for a blank disc (most likely right at start-up), one could pull Windows' disc-burning object out from under the other. They now each let go of only their own hold on it, and the drive scan tries once more if it's caught anyway. TargetFill and Build ISO got the same fix, for when both make an ISO at the same time.
 
 ### ✅ Tested
 * **SRT subtitles from a Blu-ray:** 📝 Make SRT read a Blu-ray MKV's PGS subtitles with Subtitle Edit 4's OCR (only DVD VobSub subtitles had been tried before v4.0).

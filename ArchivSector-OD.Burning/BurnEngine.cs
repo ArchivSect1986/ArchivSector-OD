@@ -722,7 +722,14 @@ namespace ArchivSector_OD.Burning
         private static void Release(object? com)
         {
             if (com is null || !Marshal.IsComObject(com)) return;
-            try { Marshal.FinalReleaseComObject(com); } catch { }
+            // v4.0.1: ReleaseComObject, not FinalReleaseComObject. Windows can
+            // hand two threads the same disc-burning object (say the Burn tab's
+            // drive scan and a drive bay's blank-disc check at start-up), and
+            // .NET then shares one wrapper for it. FinalRelease cut it off for
+            // the other thread too ("COM object that has been separated from
+            // its underlying RCW cannot be used"); ReleaseComObject only drops
+            // this thread's own hold on it.
+            try { Marshal.ReleaseComObject(com); } catch { }
         }
     }
 }

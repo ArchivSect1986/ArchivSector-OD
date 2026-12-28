@@ -403,7 +403,9 @@ namespace ArchivSector_OD.Burning
         private static void Release(object? com)
         {
             if (com is null) return;
-            try { if (Marshal.IsComObject(com)) Marshal.FinalReleaseComObject(com); } catch { }
+            // v4.0.1: ReleaseComObject, not FinalReleaseComObject: another thread
+            // may share the same wrapper (see BurnEngine.Release).
+            try { if (Marshal.IsComObject(com)) Marshal.ReleaseComObject(com); } catch { }
         }
 
         private static string Fmt(long b) =>

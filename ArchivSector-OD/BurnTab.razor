@@ -237,6 +237,10 @@
     [Parameter] public bool Visible { get; set; }
     [Parameter] public string? BurnIsoRequest { get; set; }   // beta 6: an ISO sent from a drive bay's "Burn this ISO"
     [Parameter] public int BurnRequestId { get; set; }
+
+    // v4.0.5: F5 on this tab re-reads the drives.
+    [Parameter] public int RescanRequestId { get; set; }
+    private int lastRescanRequestId;
     private int lastBurnRequestId = -1;
     private string? pendingBurnIso;
 
@@ -460,6 +464,12 @@
                 if (queue is not null) queue.AddIso(BurnIsoRequest);
                 else pendingBurnIso = BurnIsoRequest;
             }
+        }
+
+        if (RescanRequestId != lastRescanRequestId)
+        {
+            lastRescanRequestId = RescanRequestId;
+            if (Visible && scannedOnce && !scanning) await ScanAsync();
         }
 
         if (Visible && !scannedOnce)

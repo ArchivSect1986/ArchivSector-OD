@@ -696,6 +696,7 @@
                     stepText = p.Phase + "…";
                     NotePhase(p.Phase);
                     stepPercent = p.Percent;
+                    RipActivity.SetProgress(letter, OverallPercent);   // v4.0.1: taskbar button
                     // Our own writer handed over to another program.
                     if (p.Phase.StartsWith("Switching to")) info.Switched = true;
                     Ui();

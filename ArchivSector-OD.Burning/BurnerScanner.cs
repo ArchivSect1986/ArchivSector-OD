@@ -37,7 +37,13 @@ public static class BurnerScanner
     /// read, never a disc query, so its work isn't disturbed.
     /// </summary>
     public static Task<IReadOnlyList<BurnerDrive>> ScanAsync(Func<string, bool>? isBusy = null) =>
-        RunOnStaThread(() => Scan(isBusy));
+        RunOnStaThread(() =>
+        {
+            // v4.0.1: if another part of the app let go of a shared disc-burning
+            // object mid-scan, one more try a moment later gets a fresh one.
+            try { return Scan(isBusy); }
+            catch (InvalidComObjectException) { Thread.Sleep(500); return Scan(isBusy); }
+        });
 
     /// <summary>Re-reads a single drive, e.g. after a disc is inserted.</summary>
     public static Task<BurnerDrive> ScanDriveAsync(string uniqueId, Func<string, bool>? isBusy = null) =>
@@ -243,7 +249,16 @@ public static class BurnerScanner
     private static void Release(object? comObject)
     {
         if (comObject != null && Marshal.IsComObject(comObject))
-            Marshal.FinalReleaseComObject(comObject);
+        {
+            // v4.0.1: ReleaseComObject, not FinalReleaseComObject. Windows can
+            // hand two threads the same disc-burning object (say the Burn tab's
+            // drive scan and a drive bay's blank-disc check at start-up), and
+            // .NET then shares one wrapper for it. FinalRelease cut it off for
+            // the other thread too ("COM object that has been separated from
+            // its underlying RCW cannot be used"); ReleaseComObject only drops
+            // this thread's own hold on it.
+            try { Marshal.ReleaseComObject(comObject); } catch { }
+        }
     }
 
     private static bool SafeIsBusy(Func<string, bool> isBusy, string letter)

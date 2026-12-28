@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Windows;
+using System.Windows.Input;
 using Microsoft.AspNetCore.Components.WebView.Wpf;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -30,6 +31,7 @@ namespace ArchivSector_OD
             // v4.0.1: opens where it was last closed (the TargetFill window
             // from the right-click menu remembers its own spot).
             WindowPlacement.Remember(this, TargetFillService.StartupFolder() is null ? "Main" : "TargetFill");
+            StartTaskbarProgress();
 
             Background = new System.Windows.Media.SolidColorBrush(bg);
             StateChanged += (_, _) => OnWindowStateChanged();
@@ -177,6 +179,65 @@ namespace ArchivSector_OD
         // app started (MakeMKV, Redumper, mkvmerge, Subtitle Edit...) are
         // stopped too, instead of being left running in the background. With
         // nothing running, the window closes straight away as before.
+        // v4.0.1: while a rip, burn, verify, copy or other job runs, the
+        // app's taskbar button fills up with its progress (green), like a
+        // File Explorer copy. When how far along isn't known, it shows a
+        // moving bar instead. Checked once a second.
+        private void StartTaskbarProgress()
+        {
+            try
+            {
+                TaskbarItemInfo = new System.Windows.Shell.TaskbarItemInfo();
+                var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+                timer.Tick += (_, _) =>
+                {
+                    try
+                    {
+                        var overall = RipActivity.Overall();
+                        var info = TaskbarItemInfo;
+                        if (info is null) return;
+                        if (overall is null)
+                        {
+                            if (info.ProgressState != System.Windows.Shell.TaskbarItemProgressState.None)
+                                info.ProgressState = System.Windows.Shell.TaskbarItemProgressState.None;
+                        }
+                        else if (overall < 0)
+                        {
+                            info.ProgressState = System.Windows.Shell.TaskbarItemProgressState.Indeterminate;
+                        }
+                        else
+                        {
+                            info.ProgressState = System.Windows.Shell.TaskbarItemProgressState.Normal;
+                            info.ProgressValue = Math.Clamp(overall.Value, 0.01, 1);
+                        }
+                    }
+                    catch { /* cosmetic */ }
+                };
+                timer.Start();
+            }
+            catch { /* cosmetic */ }
+        }
+
+        // v4.0.5: keyboard shortcuts (the list is in AppKeys.cs). The web
+        // view hands these keys to the window first; a handled F5 also
+        // stops it reloading the page.
+        protected override void OnPreviewKeyDown(KeyEventArgs e)
+        {
+            try
+            {
+                var key = e.Key == Key.System ? e.SystemKey : e.Key;
+                var action = AppKeys.ActionFor(key, Keyboard.Modifiers);
+                if (action is not null)
+                {
+                    e.Handled = true;
+                    if (!e.IsRepeat) AppKeys.Raise(action);
+                    return;
+                }
+            }
+            catch { }
+            base.OnPreviewKeyDown(e);
+        }
+
         private bool closeConfirmed;
 
         protected override void OnClosing(System.ComponentModel.CancelEventArgs e)

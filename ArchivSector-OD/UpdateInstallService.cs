@@ -17,11 +17,45 @@ namespace ArchivSector_OD
     {
         private static readonly ConcurrentDictionary<string, bool> Busy = new();
 
+        // v4.0.1: how far along each drive's job is (0-100), for the
+        // progress shown on the app's taskbar button. Kept per drive (or
+        // "TargetFill"); a drive with no job running is left out.
+        private static readonly ConcurrentDictionary<string, double> Percent = new(StringComparer.OrdinalIgnoreCase);
+
         public static void Set(string driveLetter, string what, bool busy)
         {
             var key = $"{driveLetter}:{what}";
-            if (busy) Busy[key] = true;
-            else Busy.TryRemove(key, out _);
+            var where = driveLetter.TrimEnd(':', '\\');
+            if (busy) { Busy[key] = true; Percent.TryRemove(where, out _); }
+            else
+            {
+                Busy.TryRemove(key, out _);
+                if (!IsDriveBusy(where)) Percent.TryRemove(where, out _);
+            }
+        }
+
+        /// <summary>
+        /// v4.0.1: reports how far along a drive's job is, 0-100. A negative
+        /// value (or null) means "not known", which shows as a moving bar.
+        /// </summary>
+        public static void SetProgress(string driveLetter, double? percent)
+        {
+            var where = driveLetter.TrimEnd(':', '\\');
+            if (percent is double p && p >= 0 && !double.IsNaN(p)) Percent[where] = Math.Min(p, 100);
+            else Percent.TryRemove(where, out _);
+        }
+
+        /// <summary>
+        /// v4.0.1: for the taskbar button. Null when nothing is running,
+        /// -1 when something runs but how far along isn't known, otherwise
+        /// the average progress of the running jobs that report one (0-1).
+        /// </summary>
+        public static double? Overall()
+        {
+            var running = Running().Where(j => j.What != "info").Select(j => j.Where).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (running.Count == 0) return null;
+            var known = running.Select(w => Percent.TryGetValue(w, out var v) ? v : -1).Where(v => v >= 0).ToList();
+            return known.Count == 0 ? -1 : known.Average() / 100.0;
         }
 
         public static void ClearDrive(string driveLetter)
@@ -29,6 +63,7 @@ namespace ArchivSector_OD
             foreach (var key in Busy.Keys)
                 if (key.StartsWith($"{driveLetter}:", StringComparison.OrdinalIgnoreCase))
                     Busy.TryRemove(key, out _);
+            Percent.TryRemove(driveLetter.TrimEnd(':', '\\'), out _);
         }
 
         public static bool AnyBusy => !Busy.IsEmpty;

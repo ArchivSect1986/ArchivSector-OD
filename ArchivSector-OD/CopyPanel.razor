@@ -385,6 +385,7 @@
             var reporter = new Progress<DiscReader.Progress>(p =>
             {
                 stepPercent = p.Percent;
+                RipActivity.SetProgress(src, p.Percent);   // v4.0.1: taskbar button
                 stepText = $"{p.Percent:0.0}% · {DiscHealthService.FormatSpeed(p.BytesPerSec, p.OneX)} · {Dur(p.Remaining)} left" + (p.BadSectors > 0 ? $" · ⚠ {p.BadSectors:N0} unreadable" : "");
                 Ui();
             });
@@ -400,6 +401,7 @@
                     var cdReporter = new Progress<CdImageReader.Progress>(p =>
                     {
                         stepPercent = p.Percent;
+                        RipActivity.SetProgress(src, p.Percent);   // v4.0.1: taskbar button
                         stepText = $"{p.Percent:0.0}% · {DiscHealthService.FormatSpeed(p.BytesPerSec, 176_400)} · {Dur(p.Remaining)} left" + (p.BadSectors > 0 ? $" · ⚠ {p.BadSectors:N0} unreadable" : "");
                         Ui();
                     });

@@ -27,7 +27,8 @@ namespace ArchivSector_OD
         public string ImgBurnPathOverride { get; set; } = "";
         public string MkvmergePathOverride { get; set; } = "";
         public string SubtitleEditPathOverride { get; set; } = "";   // beta 6: Subtitle Edit, for SRT subtitles from a Movie-Only MKV
-        public string LastSeenVersion { get; set; } = "";   // v4.0.1: the version that last ran, for "What's new" after an update
+        public string LastSeenVersion { get; set; } = "";
+        public string LastTab { get; set; } = "bays";   // v4.0.1: the tab the app opens on (bays, burn or fill)   // v4.0.1: the version that last ran, for "What's new" after an update
         public bool KeepSrtFiles { get; set; } = true;   // beta 6: once the SRTs are in the MKV, also keep the .srt files next to it
         public string SrtInMkv { get; set; } = "both";   // beta 6: after Make SRT, the MKV keeps "both" (SRT + the original picture subtitles), "srt" only, or "original" only
         public string RawgApiKey { get; set; } = "";

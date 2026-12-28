@@ -152,7 +152,7 @@ else if (state == State.Done && result is not null)
         await BusyChanged.InvokeAsync(true);
         StateHasChanged();
 
-        var reporter = new Progress<BurnEngine.EraseProgress>(p => { progress = p; if (!disposed) InvokeAsync(StateHasChanged); });
+        var reporter = new Progress<BurnEngine.EraseProgress>(p => { progress = p; RipActivity.SetProgress(letter, p.Percent); if (!disposed) InvokeAsync(StateHasChanged); });
         RipActivity.Set(letter, "erase", true);
         BurnEngine.EraseResult r;
         try

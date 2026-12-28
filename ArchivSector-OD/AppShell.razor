@@ -46,9 +46,9 @@
         @if (!fillOnly)
         {
             <nav class="app-nav" aria-label="Main">
-                <button class="nav-btn @(activeTab == "bays" ? "active" : "")" @onclick='() => activeTab = "bays"'>💿 Drive Bays</button>
-                <button class="nav-btn @(activeTab == "burn" ? "active" : "")" @onclick='() => activeTab = "burn"'>🔥 Burn</button>
-                <button class="nav-btn @(activeTab == "fill" ? "active" : "")" @onclick='() => activeTab = "fill"'>🎯 TargetFill</button>
+                <button class="nav-btn @(activeTab == "bays" ? "active" : "")" @onclick='() => PickTab("bays")' title="Ctrl+1">💿 Drive Bays</button>
+                <button class="nav-btn @(activeTab == "burn" ? "active" : "")" @onclick='() => PickTab("burn")' title="Ctrl+2">🔥 Burn</button>
+                <button class="nav-btn @(activeTab == "fill" ? "active" : "")" @onclick='() => PickTab("fill")' title="Ctrl+3">🎯 TargetFill</button>
             </nav>
         }
 
@@ -68,10 +68,10 @@
                     <span class="dot"></span>@(config.DriveBayStyle == "classic" ? "Layout: Classic" : (config.DriveBayStyle == "faceplate" ? "Faceplate " : "Card ") + config.DriveBayCols + "-col")
                 </button>
             }
-            <button class="icon-btn" @onclick="ShowHistory" title="History" aria-label="History">📜</button>
+            <button class="icon-btn" @onclick="ShowHistory" title="History (Ctrl+H)" aria-label="History">📜</button>
             <button class="icon-btn" @onclick="OpenIsoVerifier" title="ISO Verifier" aria-label="ISO Verifier">🔍</button>
             <button class="icon-btn @(themeMenuOpen ? "open" : "")" @onclick="() => themeMenuOpen = !themeMenuOpen" title="Theme" aria-label="Theme" aria-expanded="@(themeMenuOpen ? "true" : "false")">🎨</button>
-            <button class="icon-btn" @onclick="OpenSettings" title="Settings (also has Create Desktop Shortcut)" aria-label="Settings">⚙️</button>
+            <button class="icon-btn" @onclick="OpenSettings" title="Settings (Ctrl+S) -- also has Create Desktop Shortcut" aria-label="Settings">⚙️</button>
 
             @if (themeMenuOpen)
             {
@@ -126,7 +126,7 @@
     {
     @* Burn tab (in progress). It only scans the drives once it's first shown. *@
     <div class="tab-pane @(activeTab == "burn" ? "show" : "")">
-        <BurnTab Visible="@(activeTab == "burn")" BurnIsoRequest="@burnIsoRequest" BurnRequestId="@burnRequestId" />
+        <BurnTab Visible="@(activeTab == "burn")" RescanRequestId="@burnRescanId" BurnIsoRequest="@burnIsoRequest" BurnRequestId="@burnRequestId" />
     </div>
 
     <div class="tab-pane @(activeTab == "bays" ? "show" : "")">
@@ -241,6 +241,41 @@
     // Opened from the right-click menu (--targetfill "<folder>").
     private bool fillOnly = false;
 
+    // v4.0.5: keyboard shortcuts (see AppKeys.cs).
+    private int burnRescanId;
+
+    private void OnAppKey(string action) => InvokeAsync(() =>
+    {
+        switch (action)
+        {
+            case "tab:bays": if (!fillOnly) PickTab("bays"); break;
+            case "tab:burn": if (!fillOnly) PickTab("burn"); break;
+            case "tab:fill": PickTab("fill"); break;
+            case "settings": OpenSettings(); break;
+            case "history": ShowHistory(); break;
+            case "livelog": try { LiveLogWindow.ShowWindow(); } catch { } break;
+            case "refresh":
+                if (activeTab == "burn") burnRescanId++;
+                else if (activeTab == "bays") _ = PollDrivesAsync();
+                break;
+        }
+        StateHasChanged();
+    });
+
+    // v4.0.1: the app opens on the tab picked last time.
+    private void PickTab(string tab)
+    {
+        activeTab = tab;
+        if (fillOnly) return;
+        try
+        {
+            var c = ConfigService.Load();
+            if (c.LastTab != tab) { c.LastTab = tab; ConfigService.Save(c); }
+            config.LastTab = tab;
+        }
+        catch { }
+    }
+
     private void OnTargetFillRequested(string folder) => InvokeAsync(() =>
     {
         targetFillSource = folder;
@@ -286,6 +321,9 @@
         config = ConfigService.Load();
         // A saved theme that no longer exists opens as Midnight.
         currentTheme = PickStartTheme(config);
+
+        if (config.LastTab is "bays" or "burn" or "fill") activeTab = config.LastTab;   // v4.0.1
+        AppKeys.Pressed += OnAppKey;   // v4.0.5
 
         var startFolder = TargetFillService.StartupFolder();
         if (startFolder is not null)
@@ -755,5 +793,6 @@
         BatchSyncService.StateChanged -= OnBatchSyncStateChanged;
         TargetFillHandoff.Requested -= OnTargetFillRequested;
         BurnHandoff.Requested -= OnBurnRequested;
+        AppKeys.Pressed -= OnAppKey;
     }
 }
