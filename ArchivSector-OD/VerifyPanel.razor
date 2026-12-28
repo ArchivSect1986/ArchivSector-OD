@@ -10,10 +10,10 @@
     Enhanced CDs), with BurnEngine.VerifyAgainstCueAsync.
 *@
 
-<div class="bay-card" style="display: flex; flex-direction: column; gap: 14px; color: var(--text-primary);">
+<div class="bay-card" data-file-drop="@(running ? null : "verify")" style="display: flex; flex-direction: column; gap: 14px; color: var(--text-primary);">
     <div>
         <h2 style="margin: 0;">✔ Verify a disc</h2>
-        <p class="bay-subtitle" style="margin: 4px 0 0; color: var(--text-secondary); font-size: 12px;">Compare a disc with its ISO or BIN/CUE, sector by sector: for discs burned earlier, burned by another program, or re-checked after time on the shelf. Nothing is written.</p>
+        <p class="bay-subtitle" style="margin: 4px 0 0; color: var(--text-secondary); font-size: 12px;">Compare a disc with its ISO or BIN/CUE, sector by sector: for discs burned earlier, burned by another program, or re-checked after time on the shelf. Nothing is written. Choose the image, or drag it here from File Explorer.</p>
     </div>
 
     @if (running)
@@ -51,6 +51,10 @@
                 <strong style="min-width: 70px;">Image</strong>
                 <span style="flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; color: @(isoPath is null ? "var(--text-secondary)" : "var(--text-primary)");">@(isoPath ?? "No ISO or BIN/CUE chosen")</span>
                 <button class="shortcut-btn" @onclick="ChooseIso">📂 Choose image…</button>
+                @if (isoPath is not null)
+                {
+                    <button class="shortcut-btn" @onclick="ClearImage" title="Takes the image off (nothing is deleted)">✖ Remove</button>
+                }
             </div>
             @if (isoPath is not null)
             {
@@ -146,7 +150,40 @@
         };
         if (lastFolder is not null && Directory.Exists(lastFolder)) dlg.InitialDirectory = lastFolder;
         if (dlg.ShowDialog(System.Windows.Application.Current.MainWindow) != true) return;
-        isoPath = dlg.FileName;
+        UseImage(dlg.FileName);
+    }
+
+    // v4.0.1: an ISO or .cue dropped from Explorer is taken like one chosen
+    // with the button.
+    protected override void OnInitialized() => FileDrop.Dropped += OnFilesDropped;
+
+    private void OnFilesDropped(string target, IReadOnlyList<string> paths)
+    {
+        if (target != "verify") return;
+        var image = paths.FirstOrDefault(p =>
+            (p.EndsWith(".iso", StringComparison.OrdinalIgnoreCase) || p.EndsWith(".cue", StringComparison.OrdinalIgnoreCase)) && File.Exists(p));
+        _ = InvokeAsync(() =>
+        {
+            if (disposed || running) return;
+            if (image is null) { message = "That isn't an ISO or a BIN/CUE (.cue) file."; StateHasChanged(); return; }
+            UseImage(image);
+            StateHasChanged();
+        });
+    }
+
+    // v4.0.1: takes a wrongly chosen or dropped image off again.
+    private void ClearImage()
+    {
+        isoPath = null;
+        isCue = false;
+        cueSummary = cueProblem = null;
+        result = null;
+        message = null;
+    }
+
+    private void UseImage(string path)
+    {
+        isoPath = path;
         lastFolder = Path.GetDirectoryName(isoPath);
         isCue = string.Equals(Path.GetExtension(isoPath), ".cue", StringComparison.OrdinalIgnoreCase);
         cueSummary = cueProblem = null;
@@ -208,5 +245,5 @@
     }
 
     // Leaving the tab doesn't stop a check; it carries on.
-    public void Dispose() => disposed = true;
+    public void Dispose() { disposed = true; FileDrop.Dropped -= OnFilesDropped; }
 }

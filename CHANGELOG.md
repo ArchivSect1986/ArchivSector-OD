@@ -16,6 +16,7 @@ Small fixes and polish for v4.0.
 * **🎉 What's new after an update:** the first time the app starts on a newer version (after a one-click update or a new zip), a window shows that version's release notes from GitHub, once, with a link to the full notes. A new install doesn't show it, and with no internet it still says which version it is, with the link.
 * **📄 Release notes before updating:** when Check for Updates (or the start-up check) finds a newer version, its release notes are shown with the Update now / Not now question, so you see what you're getting first.
 * **🪟 Windows open where you left them:** the main window, Settings, History, ISO Verifier and the pop-out Live log remember their size and position (and whether the main window was maximized). If a monitor has been unplugged, a window opens in its usual place instead.
+* **🖱 More drag and drop:** an image can now be dragged from File Explorer onto a drive bay's burn box (ISO, BIN/CUE or .dvd), the Verify card (ISO or BIN/CUE) and the ISO Verifier window (an ISO or a whole folder), as well as the burn queue, Music CD and AccurateRip.
 
 ### ✅ Tested
 * **SRT subtitles from a Blu-ray:** 📝 Make SRT read a Blu-ray MKV's PGS subtitles with Subtitle Edit 4's OCR (only DVD VobSub subtitles had been tried before v4.0).

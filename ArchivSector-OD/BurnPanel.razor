@@ -13,18 +13,19 @@
 
 @if (state == State.Idle && !string.IsNullOrEmpty(BlankMediaType))
 {
-    <div class="bay-status" style="flex-direction: column; align-items: stretch; gap: 6px; margin-top: 6px;">
+    <div class="bay-status" data-file-drop="@DropZone" style="flex-direction: column; align-items: stretch; gap: 6px; margin-top: 6px;">
         <span>💿 <strong>Blank @BlankMediaType</strong> in the drive — @DiscHealthService.FormatBytes(DiscBytes) (@DiscBytes.ToString("N0") bytes)</span>
         @if (DiscBytes > BlankFreeBytes)
         {
             <span class="bay-subtitle" style="margin: 0;">Windows' burning engine keeps @(DiscHealthService.FormatBytes(DiscBytes - BlankFreeBytes)) of it spare and can write @DiscHealthService.FormatBytes(BlankFreeBytes); ArchivSector-OD's own writer and ImgBurn use the whole disc.</span>
         }
         <button class="bay-btn game" @onclick="ChooseIso" disabled="@Disabled">@BurnButtonText</button>
+        <span class="bay-subtitle" style="margin: 0;">…or drag the image here from File Explorer.</span>
     </div>
 }
 else if (state == State.Confirm && isoPath is not null)
 {
-    <div class="bay-status" style="flex-direction: column; align-items: stretch; gap: 8px; margin-top: 6px;">
+    <div class="bay-status" data-file-drop="@DropZone" style="flex-direction: column; align-items: stretch; gap: 8px; margin-top: 6px;">
         <strong>🔥 Burn to @BlankMediaType</strong>
         <span style="overflow-wrap: anywhere;">@Path.GetFileName(isoPath)</span>
         @if (cue is not null)
@@ -490,7 +491,38 @@ else if (state == State.Done && result is not null)
         };
         if (lastIsoFolder is not null && Directory.Exists(lastIsoFolder)) dlg.InitialDirectory = lastIsoFolder;
         if (dlg.ShowDialog(System.Windows.Application.Current.MainWindow) != true) return;
-        isoPath = dlg.FileName;
+        UseIso(dlg.FileName);
+    }
+
+    // v4.0.1: an image dropped from Explorer on this bay's burn box is
+    // taken like one chosen with the button. Each bay has its own drop
+    // zone ("burn-E"), so a drop only goes to the drive it was dropped on.
+    private string? DropZone => Disabled || string.IsNullOrEmpty(BlankMediaType) || DriveLetter.Length == 0 ? null : "burn-" + DriveLetter.TrimEnd(':');
+
+    protected override void OnInitialized() => FileDrop.Dropped += OnFilesDropped;
+
+    private void OnFilesDropped(string target, IReadOnlyList<string> paths)
+    {
+        if (DriveLetter.Length == 0 || target != "burn-" + DriveLetter.TrimEnd(':')) return;
+        var image = paths.FirstOrDefault(p =>
+            (p.EndsWith(".iso", StringComparison.OrdinalIgnoreCase) || p.EndsWith(".cue", StringComparison.OrdinalIgnoreCase) || p.EndsWith(".dvd", StringComparison.OrdinalIgnoreCase))
+            && File.Exists(p));
+        _ = InvokeAsync(() =>
+        {
+            if (disposed || Disabled || string.IsNullOrEmpty(BlankMediaType) || state is not (State.Idle or State.Confirm)) return;
+            if (image is null)
+            {
+                LogService.Write($"{DriveLetter}:", "Burn: the dropped file isn't an ISO, BIN/CUE (.cue) or .dvd image, so it was left out.");
+                return;
+            }
+            UseIso(image);
+            StateHasChanged();
+        });
+    }
+
+    private void UseIso(string path)
+    {
+        isoPath = path;
         lastIsoFolder = Path.GetDirectoryName(isoPath);
         try { isoBytes = new FileInfo(isoPath).Length; } catch { isoBytes = 0; }
         // A BIN/CUE CD image (beta 2): its size is the sectors it fills.
@@ -699,5 +731,5 @@ else if (state == State.Done && result is not null)
 
     // Never cancel a burn just because the screen was redrawn; the burn
     // carries on in the background and the updater won't interrupt it.
-    public void Dispose() { disposed = true; }
+    public void Dispose() { disposed = true; FileDrop.Dropped -= OnFilesDropped; }
 }

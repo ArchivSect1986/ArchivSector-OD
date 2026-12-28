@@ -21,7 +21,7 @@
 
         <TextBlock Grid.Row="0" Text="🔍 ISO Verifier" Foreground="{DynamicResource Text}" FontWeight="SemiBold" FontSize="20"/>
         <TextBlock Grid.Row="1" TextWrapping="Wrap" Foreground="{DynamicResource TextSec}" Margin="0,4,0,12"
-                   Text="Checks an ISO, or every ISO in a folder (ones made by other programs too), against the Redump lists imported in Settings → Redump checks."/>
+                   Text="Checks an ISO, or every ISO in a folder (ones made by other programs too), against the Redump lists imported in Settings → Redump checks. You can also drag an ISO or a folder here from File Explorer."/>
 
         <Border Grid.Row="2" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Edge}" BorderThickness="1"
                 CornerRadius="{DynamicResource Radius}" Padding="12,8" Margin="0,0,0,12">
@@ -31,6 +31,7 @@
         <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,0,0,12">
             <Button x:Name="SelectFileButton" Content="💿 Choose an ISO…" Click="SelectFileButton_Click"/>
             <Button x:Name="SelectFolderButton" Content="📂 Choose a folder…" Margin="8,0,0,0" Click="SelectFolderButton_Click"/>
+            <Button x:Name="ClearButton" Content="✖ Remove" Margin="8,0,0,0" Visibility="Collapsed" ToolTip="Takes the ISO or folder off (nothing is deleted)" Click="ClearButton_Click"/>
             <Button x:Name="VerifyButton" Content="✅ Verify" Style="{DynamicResource AccentButton}" FontWeight="SemiBold" Margin="8,0,0,0" IsEnabled="False" Click="VerifyButton_Click"/>
         </StackPanel>
 

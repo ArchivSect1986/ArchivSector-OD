@@ -17,6 +17,44 @@ namespace ArchivSector_OD
             // Beta 5: the theme picked in the 🎨 menu, followed while open.
             WpfTheme.Follow(this, WpfTheme.Apply(this));
             WindowPlacement.Remember(this, "IsoVerifier");   // v4.0.1
+
+            // v4.0.1: an ISO or a folder dragged here from Explorer is taken
+            // like one chosen with the buttons (not while it's verifying).
+            AllowDrop = true;
+            PreviewDragEnter += OnDragOver;
+            PreviewDragOver += OnDragOver;
+            PreviewDrop += OnDrop;
+        }
+
+        private static string[]? DroppedPaths(DragEventArgs e)
+        {
+            try { return e.Data.GetDataPresent(DataFormats.FileDrop) ? e.Data.GetData(DataFormats.FileDrop) as string[] : null; }
+            catch { return null; }
+        }
+
+        private void OnDragOver(object sender, DragEventArgs e)
+        {
+            if (DroppedPaths(e) is not { Length: > 0 }) return;
+            e.Effects = SelectFileButton.IsEnabled ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        }
+
+        private void OnDrop(object sender, DragEventArgs e)
+        {
+            var paths = DroppedPaths(e);
+            if (paths is not { Length: > 0 }) return;
+            e.Handled = true;
+            if (!SelectFileButton.IsEnabled) return;   // verifying now
+
+            var folder = paths.FirstOrDefault(Directory.Exists);
+            var iso = paths.FirstOrDefault(p => p.EndsWith(".iso", StringComparison.OrdinalIgnoreCase) && File.Exists(p));
+            if (iso is not null) UseFile(iso);
+            else if (folder is not null) UseFolder(folder);
+            else
+            {
+                ResetResultViews();
+                StatusText.Text = "That isn't an ISO or a folder.";
+            }
         }
 
         // The result line's colour, from the theme (so it changes with it).
@@ -38,20 +76,40 @@ namespace ArchivSector_OD
                 Filter = "ISO images (*.iso)|*.iso|All files (*.*)|*.*"
             };
             if (dialog.ShowDialog() != true) return;
+            UseFile(dialog.FileName);
+        }
 
-            selectedPath = dialog.FileName;
+        private void UseFile(string path)
+        {
+            selectedPath = path;
             mode = "file";
             PathText.Text = selectedPath;
             ResetResultViews();
             VerifyButton.IsEnabled = true;
+            ClearButton.Visibility = Visibility.Visible;
+        }
+
+        // v4.0.1: takes a wrongly chosen or dropped ISO or folder off again.
+        private void ClearButton_Click(object sender, RoutedEventArgs e)
+        {
+            selectedPath = "";
+            mode = "";
+            folderFiles = new();
+            PathText.Text = "No file or folder chosen yet.";
+            ResetResultViews();
+            VerifyButton.IsEnabled = false;
+            ClearButton.Visibility = Visibility.Collapsed;
         }
 
         private void SelectFolderButton_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Select Folder to Verify" };
             if (dialog.ShowDialog() != true) return;
+            UseFolder(dialog.FolderName);
+        }
 
-            var folder = dialog.FolderName;
+        private void UseFolder(string folder)
+        {
             List<string> found;
             try
             {
@@ -69,6 +127,7 @@ namespace ArchivSector_OD
             PathText.Text = $"{folder}\n({found.Count} ISO file(s) found)";
             ResetResultViews();
             VerifyButton.IsEnabled = found.Count > 0;
+            ClearButton.Visibility = Visibility.Visible;
         }
 
         private async void VerifyButton_Click(object sender, RoutedEventArgs e)
@@ -76,6 +135,7 @@ namespace ArchivSector_OD
             VerifyButton.IsEnabled = false;
             SelectFileButton.IsEnabled = false;
             SelectFolderButton.IsEnabled = false;
+            ClearButton.IsEnabled = false;
             ResetResultViews();
 
             if (mode == "file")
@@ -86,6 +146,7 @@ namespace ArchivSector_OD
             VerifyButton.IsEnabled = true;
             SelectFileButton.IsEnabled = true;
             SelectFolderButton.IsEnabled = true;
+            ClearButton.IsEnabled = true;
         }
 
         private async Task VerifyFile()
