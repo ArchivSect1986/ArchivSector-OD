@@ -137,12 +137,18 @@ $toast = New-Object Windows.UI.Notifications.ToastNotification $xml
                 psi.ArgumentList.Add("Bypass");
                 psi.ArgumentList.Add("-File");
                 psi.ArgumentList.Add(scriptPath);
+                // v4.0.5: under the app's own identity Windows already shows
+                // "ArchivSector-OD" at the top, so the title doesn't repeat it.
+                // (Under PowerShell's identity it keeps the app's name.)
+                string id = NotifierId();
+                const string prefix = "ArchivSector-OD — ";
+                if (id == AppId && title.StartsWith(prefix, StringComparison.Ordinal)) title = title[prefix.Length..];
                 psi.ArgumentList.Add("-ToastTitle");
                 psi.ArgumentList.Add(title);
                 psi.ArgumentList.Add("-ToastBody");
                 psi.ArgumentList.Add(message);
                 psi.ArgumentList.Add("-AppId");
-                psi.ArgumentList.Add(NotifierId());   // v4.0.5
+                psi.ArgumentList.Add(id);   // v4.0.5
 
                 using var proc = Process.Start(psi);
                 proc?.WaitForExit(10000);
