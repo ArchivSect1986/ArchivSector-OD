@@ -27,6 +27,9 @@ namespace ArchivSector_OD
             catch { /* cosmetic */ }
 
             InitializeComponent();
+            // v4.0.1: opens where it was last closed (the TargetFill window
+            // from the right-click menu remembers its own spot).
+            WindowPlacement.Remember(this, TargetFillService.StartupFolder() is null ? "Main" : "TargetFill");
 
             Background = new System.Windows.Media.SolidColorBrush(bg);
             StateChanged += (_, _) => OnWindowStateChanged();

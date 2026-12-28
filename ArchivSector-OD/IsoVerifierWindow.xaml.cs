@@ -16,6 +16,7 @@ namespace ArchivSector_OD
             InitializeComponent();
             // Beta 5: the theme picked in the 🎨 menu, followed while open.
             WpfTheme.Follow(this, WpfTheme.Apply(this));
+            WindowPlacement.Remember(this, "IsoVerifier");   // v4.0.1
         }
 
         // The result line's colour, from the theme (so it changes with it).

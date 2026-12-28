@@ -77,6 +77,7 @@ namespace ArchivSector_OD
             if (Nav.SelectedItem is null) Nav.SelectedIndex = 0;
 
             Closing += SettingsWindow_Closing;
+            WindowPlacement.Remember(this, "Settings");   // v4.0.1
 
             // Loaded comes after the first layout and before anything is
             // drawn, so the window opens straight at its fitted size.

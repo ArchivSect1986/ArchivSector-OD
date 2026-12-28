@@ -66,6 +66,7 @@ namespace ArchivSector_OD
             // take its look too), followed while the window is open.
             string shownTheme = WpfTheme.Apply(this);
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            WindowPlacement.Remember(this, "LiveLog");   // v4.0.1
             try
             {
                 var icon = Application.Current?.MainWindow?.Icon;
