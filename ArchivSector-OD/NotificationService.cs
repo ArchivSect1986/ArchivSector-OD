@@ -1,5 +1,7 @@
 ﻿using System.Diagnostics;
 using System.IO;
+using System.Windows.Media.Imaging;
+using Microsoft.Win32;
 
 namespace ArchivSector_OD
 {
@@ -12,6 +14,63 @@ namespace ArchivSector_OD
     // swallowed, matching the Python app's own behavior exactly.
     public static class NotificationService
     {
+        // v4.0.5: the app's own notification identity. Windows keeps an
+        // app's notifications in the notification centre, under its name
+        // and icon, once this is registered for the user (no admin needed):
+        //   HKCU\Software\Classes\AppUserModelId\ArchivSect1986.ArchivSector-OD
+        // If that ever fails, notifications go out under PowerShell's
+        // identity as before.
+        public const string AppId = "ArchivSect1986.ArchivSector-OD";
+        private const string PowerShellAppId = @"{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe";
+        private static string? registeredId;
+        private static readonly object RegisterGate = new();
+
+        private static string NotifierId()
+        {
+            lock (RegisterGate)
+            {
+                if (registeredId is not null) return registeredId;
+                try
+                {
+                    string? icon = SaveIconPng();
+                    using var key = Registry.CurrentUser.CreateSubKey(@"Software\Classes\AppUserModelId\" + AppId);
+                    key.SetValue("DisplayName", "ArchivSector-OD");
+                    if (icon is not null) key.SetValue("IconUri", icon);
+                    key.SetValue("IconBackgroundColor", "FF0A1022");
+                    registeredId = AppId;
+                }
+                catch { registeredId = PowerShellAppId; }
+                return registeredId;
+            }
+        }
+
+        // The app icon as a PNG in %AppData%\ArchivSector-OD, for the
+        // notification's header (Windows wants an image file for it).
+        private static string? SaveIconPng()
+        {
+            try
+            {
+                var ico = Path.Combine(AppContext.BaseDirectory, "AppIcon.ico");
+                if (!File.Exists(ico)) return null;
+                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ArchivSector-OD");
+                Directory.CreateDirectory(dir);
+                var png = Path.Combine(dir, "notify-icon.png");
+                if (File.Exists(png) && File.GetLastWriteTimeUtc(png) >= File.GetLastWriteTimeUtc(ico)) return png;
+
+                using (var src = File.OpenRead(ico))
+                {
+                    var decoder = new IconBitmapDecoder(src, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+                    var frame = decoder.Frames.OrderByDescending(f => f.PixelWidth).First();
+                    var encoder = new PngBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(frame));
+                    using var dst = File.Create(png);
+                    encoder.Save(dst);
+                }
+                return png;
+            }
+            catch { return null; }
+        }
+
         /// <summary>
         /// v4.0.1: a Windows notification when a burn, burn queue, verify or
         /// copy finishes, if "Show a Windows notification" is on in Settings
@@ -35,7 +94,8 @@ namespace ArchivSector_OD
                 var script = """
 param(
     [string]$ToastTitle,
-    [string]$ToastBody
+    [string]$ToastBody,
+    [string]$AppId
 )
 [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > $null
 [Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > $null
@@ -54,7 +114,6 @@ $template = @"
 $xml = New-Object Windows.Data.Xml.Dom.XmlDocument
 $xml.LoadXml($template)
 $toast = New-Object Windows.UI.Notifications.ToastNotification $xml
-$AppId = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
 [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($AppId).Show($toast)
 """;
                 var configDir = Path.Combine(
@@ -82,6 +141,8 @@ $AppId = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershe
                 psi.ArgumentList.Add(title);
                 psi.ArgumentList.Add("-ToastBody");
                 psi.ArgumentList.Add(message);
+                psi.ArgumentList.Add("-AppId");
+                psi.ArgumentList.Add(NotifierId());   // v4.0.5
 
                 using var proc = Process.Start(psi);
                 proc?.WaitForExit(10000);

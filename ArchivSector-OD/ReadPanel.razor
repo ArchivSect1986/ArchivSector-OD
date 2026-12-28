@@ -394,6 +394,9 @@
         if (r.Ok) RecordHistory(r, letter);
         if (r.Ok && ejectAfter) _ = Task.Run(() => TrayControlService.Eject(letter));
         try { if (ConfigService.Load().SoundAlerts) System.Media.SystemSounds.Exclamation.Play(); } catch { }
+        NotificationService.JobFinished(   // v4.0.5
+            r.Ok ? "Read complete" : r.Cancelled ? "Read stopped" : "Read failed",
+            $"{letter}: {r.Message}");
         if (!disposed) StateHasChanged();
     }
 

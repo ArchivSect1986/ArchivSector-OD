@@ -21,9 +21,11 @@ Small fixes and polish for v4.0.
 * **🖼 Cover art in the drive bays:** a cover now fills its tile edge to edge (no frame around it), and clicking it opens the full-size cover. Click anywhere or press Esc to close it.
 * **📊 Progress on the taskbar button:** while a rip, burn, burn queue, verify, copy, read or erase runs, the app's taskbar button fills up with its progress, like a File Explorer copy (a moving bar when how far along isn't known). With several drives busy, it shows their average.
 * **⌨ Keyboard shortcuts:** F5 re-reads the drives (Drive Bays or Burn tab), Ctrl+1 / Ctrl+2 / Ctrl+3 switch to Drive Bays / Burn / TargetFill, Ctrl+S opens Settings, Ctrl+H History and Ctrl+L the live log in its own window. Hover over a tab or button to see its shortcut. F5 also no longer reloads the app's page.
+* **🔔 Notifications under the app's own name:** they now show "ArchivSector-OD" with the app icon (instead of Windows PowerShell) and stay in the notification centre. The app registers itself for notifications for your user the first time one is shown; nothing needs admin rights. Reading a disc on the Burn tab now shows one too.
 * **📑 Opens on the last tab:** the app now opens on the tab you used last (Drive Bays, Burn or TargetFill).
 
 ### 🐞 Fixed
+* **"Active Jobs" at the bottom of the window** only counted rips in the drive bays. It now counts every job that's running: burns, burn queues, reads, verifies, copies, erases and TargetFill too.
 * **"COM object that has been separated from its underlying RCW cannot be used" on the Burn tab:** when the Burn tab read the drives at the same moment as a drive bay checked for a blank disc (most likely right at start-up), one could pull Windows' disc-burning object out from under the other. They now each let go of only their own hold on it, and the drive scan tries once more if it's caught anyway. TargetFill and Build ISO got the same fix, for when both make an ISO at the same time.
 
 ### ✅ Tested

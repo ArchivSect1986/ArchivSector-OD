@@ -175,7 +175,7 @@
         }
         else
         {
-            <span>Active Bays: @driveStates.Count &nbsp;•&nbsp; Discs Loaded: @LoadedCount/@driveStates.Count &nbsp;•&nbsp; Active Jobs: @BatchSyncService.ActiveCount @(BatchSyncService.QueuedCount > 0 ? $"(+{BatchSyncService.QueuedCount} queued)" : "") &nbsp;•&nbsp; v@(UpdateCheckService.CurrentVersionDisplay)</span>
+            <span>Active Bays: @driveStates.Count &nbsp;•&nbsp; Discs Loaded: @LoadedCount/@driveStates.Count &nbsp;•&nbsp; Active Jobs: @ActiveJobs @(BatchSyncService.QueuedCount > 0 ? $"(+{BatchSyncService.QueuedCount} queued)" : "") &nbsp;•&nbsp; v@(UpdateCheckService.CurrentVersionDisplay)</span>
         }
         <span>ENGINE BUS: READY</span>
     </footer>
@@ -240,6 +240,22 @@
 
     // Opened from the right-click menu (--targetfill "<folder>").
     private bool fillOnly = false;
+
+    // v4.0.5: every job that's running (rips and checksums in the bays,
+    // and burns, reads, verifies, copies, erases and TargetFill), one per
+    // drive -- the same list the taskbar progress uses.
+    private int ActiveJobs
+    {
+        get
+        {
+            try
+            {
+                int running = RipActivity.Running().Where(j => j.What != "info").Select(j => j.Where).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+                return Math.Max(running, BatchSyncService.ActiveCount);
+            }
+            catch { return BatchSyncService.ActiveCount; }
+        }
+    }
 
     // v4.0.5: keyboard shortcuts (see AppKeys.cs).
     private int burnRescanId;
