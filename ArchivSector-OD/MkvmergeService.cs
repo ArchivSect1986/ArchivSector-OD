@@ -219,7 +219,14 @@ namespace ArchivSector_OD
                 return new TrimResult { Trimmed = false, Message = "Would remove all audio -- skipped" };
             }
 
-            var trimmedPath = mkvFilePath + ".trimmed.mkv";
+            // v4.0.5: room for the trimmed copy, on this drive or another one.
+            var space = RewriteSpace.For(mkvFilePath, ".trimmed.mkv", log);
+            if (space.TempPath is null)
+            {
+                log?.Invoke($"[WARNING] Tracks not trimmed: {space.Problem}");
+                return new TrimResult { Trimmed = false, Message = "Kept all tracks: " + space.Problem };
+            }
+            var trimmedPath = space.TempPath;
             try
             {
                 var psi = new ProcessStartInfo
@@ -268,14 +275,11 @@ namespace ArchivSector_OD
                     return new TrimResult { Trimmed = false, Message = "mkvmerge trim failed" };
                 }
 
-                try
+                var swap = RewriteSpace.Replace(trimmedPath, mkvFilePath, space.OtherDrive, log);   // v4.0.5
+                if (swap is not null)
                 {
-                    File.Move(trimmedPath, mkvFilePath, overwrite: true);
-                }
-                catch (Exception ex)
-                {
-                    log?.Invoke($"[WARNING] Could not swap in the trimmed file: {ex.Message}");
-                    return new TrimResult { Trimmed = false, Message = "Could not swap trimmed file in" };
+                    log?.Invoke($"[WARNING] Could not swap in the trimmed file: {swap}");
+                    return new TrimResult { Trimmed = false, Message = "Could not swap trimmed file in: " + swap };
                 }
 
                 var msg = $"Trimmed to exactly {keepAudioIds.Count} audio + {keepSubIds.Count} subtitle track(s).";

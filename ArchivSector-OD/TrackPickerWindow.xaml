@@ -19,8 +19,15 @@
                        Foreground="{DynamicResource Muted}" FontSize="10" Margin="0,4,0,0" TextWrapping="Wrap"/>
         </StackPanel>
 
-        <TextBlock Grid.Row="1" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="11" Margin="0,0,0,10"
-                   Text="Choose which audio and subtitle tracks to keep. MakeMKV always extracts everything first, then mkvmerge trims the result down to exactly this selection afterward."/>
+        <StackPanel Grid.Row="1" Margin="0,0,0,10">
+            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="11"
+                       Text="Choose which audio and subtitle tracks to keep. MakeMKV always extracts everything first, then mkvmerge trims the result down to exactly this selection afterward."/>
+            <!-- v4.0.5: one click for a language's tracks -->
+            <TextBlock Text="Quick pick" Foreground="{DynamicResource Text}" FontWeight="Bold" FontSize="12" Margin="0,10,0,4"/>
+            <WrapPanel x:Name="QuickPanel"/>
+            <TextBlock Foreground="{DynamicResource Muted}" FontSize="10" Margin="0,2,0,0" TextWrapping="Wrap"
+                       Text="A language keeps its HD audio and a DTS or Dolby Digital track, one subtitle track and its forced subtitles (when the disc has them). You can still tick or untick any track below afterwards."/>
+        </StackPanel>
 
         <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
             <StackPanel>

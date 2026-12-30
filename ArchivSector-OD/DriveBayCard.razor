@@ -2227,6 +2227,7 @@
 
         var made = new List<string>();
         var problems = new List<string>();
+        var addProblems = new List<string>();   // v4.0.5: kept apart, so the card doesn't count them as tracks
         int addedInto = 0;
         int srtFilesRemoved = 0;
         srtTrack = null; srtFraction = null; srtTicking = true;
@@ -2308,7 +2309,7 @@
                         }
                     }
                 }
-                else problems.Add(which + "the SRTs couldn't be added into the MKV: " + why);
+                else addProblems.Add(which + why);
             }
         }
 
@@ -2319,6 +2320,7 @@
         runningKind = "makemkv";
         currentProcess = null;
         foreach (var pr in problems) AddLog("[WARNING] SRT: " + pr);
+        foreach (var pr in addProblems) AddLog("[WARNING] SRT: the SRTs couldn't be added into the MKV: " + pr);
 
         if (wasCancelled)
         {
@@ -2338,12 +2340,12 @@
         else if (made.Count > 0)
         {
             srtMessage = $"📝 {made.Count} .srt file(s) saved next to the MKV ({string.Join(", ", made.Select(Path.GetFileName))})" +
-                         (addedInto == 0 ? ". "
+                         (addedInto == 0 ? (addProblems.Count > 0 ? $". ⚠ They couldn't be added into the MKV: {addProblems[0]}. " : ". ")
                           : srtInMkv == "srt" ? ", and the MKV's picture subtitles were replaced with them. "
                           : ", and added into the MKV as subtitle tracks (its original subtitles are kept). ") +
                          "OCR can misread a letter now and then: give them a quick look, or use ✍ Exact for a perfect copy." +
                          (problems.Count > 0 ? $" {problems.Count} track(s) didn't convert (see the log)." : "");
-            srtColour = problems.Count > 0 ? "var(--amber)" : "var(--success)";
+            srtColour = problems.Count > 0 || addProblems.Count > 0 ? "var(--amber)" : "var(--success)";
         }
         else
         {

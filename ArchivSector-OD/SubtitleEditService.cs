@@ -278,18 +278,12 @@ namespace ArchivSector_OD
             bool removeOriginals = false)
         {
             if (srts.Count == 0) return "no .srt to add";
-            var dir = Path.GetDirectoryName(mkvPath) ?? ".";
             long size = 0;
             try { size = new FileInfo(mkvPath).Length; } catch { }
-            try
-            {
-                var free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(mkvPath))!).AvailableFreeSpace;
-                if (size > 0 && free < size + 200L * 1024 * 1024)
-                    return $"not enough free space to rewrite the MKV (needs about {size / 1073741824.0:0.0} GB)";
-            }
-            catch { /* can't tell: try anyway */ }
-
-            var temp = Path.Combine(dir, Path.GetFileNameWithoutExtension(mkvPath) + ".__with_srt__.mkv");
+            // v4.0.5: room for the new copy, on this drive or another one.
+            var space = RewriteSpace.For(mkvPath, ".__with_srt__.mkv", log);
+            if (space.TempPath is null) return space.Problem;
+            var temp = space.TempPath;
             var args = new List<string> { "-o", temp };
             var drop = removeOriginals ? srts.Select(s => s.SourceId).Where(id => id >= 0).Distinct().ToList() : new List<int>();
             // Beta 6: an SRT track this app added on an earlier run (named "… (SRT)")
@@ -322,14 +316,8 @@ namespace ArchivSector_OD
                 try { if (File.Exists(temp)) File.Delete(temp); } catch { }
                 return "mkvmerge couldn't add them: " + Short(stdout + " " + stderr);
             }
-            try
-            {
-                File.Move(temp, mkvPath, overwrite: true);
-            }
-            catch (Exception ex)
-            {
-                return $"the new MKV was made but couldn't replace the old one ({ex.Message}); it's at {temp}";
-            }
+            var swap = RewriteSpace.Replace(temp, mkvPath, space.OtherDrive, log);   // v4.0.5
+            if (swap is not null) return swap;
             log?.Invoke(pictureDropped > 0
                 ? $"SRT: replaced {pictureDropped} picture subtitle track(s) in {Path.GetFileName(mkvPath)} with {srts.Count} SRT track(s)"
                 : $"SRT: added {srts.Count} SRT track(s) into {Path.GetFileName(mkvPath)} (the original subtitles are kept)");
