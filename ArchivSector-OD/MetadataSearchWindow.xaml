@@ -36,7 +36,7 @@
                         <Image Grid.Column="0" Source="{Binding ThumbnailUrl}" Width="50" Height="70" Stretch="UniformToFill" VerticalAlignment="Top"/>
                         <StackPanel Grid.Column="1" Margin="10,0,0,0">
                             <TextBlock Text="{Binding TitleWithYear}" Foreground="{DynamicResource Text}" FontWeight="Bold" TextWrapping="Wrap"/>
-                            <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource Muted}" FontSize="10" TextWrapping="Wrap" MaxHeight="48" Margin="0,2,0,2"/>
+                            <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource Muted}" FontSize="10" TextWrapping="Wrap" TextTrimming="WordEllipsis" MaxHeight="48" Margin="0,2,0,2" ToolTip="{Binding Detail}"/>
                             <TextBlock Text="{Binding Source}" Foreground="{DynamicResource Accent}" FontSize="9"/>
                         </StackPanel>
                     </Grid>

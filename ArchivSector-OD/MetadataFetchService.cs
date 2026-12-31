@@ -399,7 +399,10 @@ namespace ArchivSector_OD
                         Year = releaseDate.Length >= 4 ? releaseDate[..4] : "",
                         ThumbnailUrl = !string.IsNullOrEmpty(posterPath) ? $"https://image.tmdb.org/t/p/w200{posterPath}" : "",
                         FullImageUrl = !string.IsNullOrEmpty(posterPath) ? $"https://image.tmdb.org/t/p/w780{posterPath}" : "",
-                        Detail = overview.Length > 120 ? overview[..120] : overview,
+                        // v4.0.5: the whole description (it used to be cut at 120 characters,
+                        // mid-sentence, and the drive bay's "Show details" showed it cut off).
+                        // The search window shortens it on screen itself.
+                        Detail = overview.Trim(),
                         Source = "TMDB",
                     });
                 }

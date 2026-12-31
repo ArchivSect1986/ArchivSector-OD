@@ -253,7 +253,7 @@
                     <TextBlock x:Name="OutputFolderStatus" Style="{StaticResource Status}"/>
 
                     <CheckBox x:Name="AutoCategorizeCheck" Content="Sort rips into sub-folders" Margin="0,22,0,0"/>
-                    <TextBlock Style="{StaticResource CheckHelp}" Text="BluRay__Movies, DVD__Movies and Games inside the output folder."/>
+                    <TextBlock Style="{StaticResource CheckHelp}" Text="4K__Movies, BluRay__Movies, DVD__Movies and Games inside the output folder."/>
 
                     <CheckBox x:Name="AutoEjectCheck" Content="Eject the disc when a rip finishes"/>
                     <TextBlock Style="{StaticResource CheckHelp}" Text="Opens the drive's tray, ready for the next disc."/>

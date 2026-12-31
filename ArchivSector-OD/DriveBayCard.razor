@@ -1695,6 +1695,50 @@
     private static string CategoryFolder(AppConfig config, string category) =>
         config.AutoCategorize ? category : "";
 
+    // v4.0.5: 4K movies get their own folder, 4K_Movies, next to BluRay_Movies
+    // and DVD_Movies (with the same MKV\ and size subfolders inside).
+    private string MovieCategory(string kind)
+    {
+        if (kind != "bd") return "DVD_Movies";
+        if (IsUhdDisc())
+        {
+            AddLog("4K Ultra HD disc: saving into 4K_Movies");
+            return "4K_Movies";
+        }
+        return "BluRay_Movies";
+    }
+
+    // A 4K Ultra HD Blu-ray says so at the start of BDMV\index.bdmv: "INDX0300"
+    // (a regular Blu-ray says "INDX0200"). That file isn't encrypted, so it
+    // can be read straight off the disc. If it can't be read, a disc holding
+    // more than a BD-50 can is taken as 4K, since regular Blu-ray movies
+    // only come on BD-25 and BD-50.
+    private bool IsUhdDisc()
+    {
+        try
+        {
+            var index = Path.Combine(DriveLetter.TrimEnd(':', '\\') + ":\\", "BDMV", "index.bdmv");
+            if (File.Exists(index))
+            {
+                var head = new byte[8];
+                using var f = new FileStream(index, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                if (f.Read(head, 0, 8) == 8)
+                {
+                    var tag = System.Text.Encoding.ASCII.GetString(head);
+                    if (tag == "INDX0300") return true;
+                    if (tag == "INDX0200" || tag == "INDX0100") return false;
+                }
+            }
+        }
+        catch { /* fall back to the size */ }
+        try
+        {
+            var root = DriveLetter.TrimEnd(':', '\\') + ":\\";
+            return new DriveInfo(root).TotalSize > 50_050_629_632L;   // more than a BD-50 holds
+        }
+        catch { return false; }
+    }
+
     private static void AutoEjectIfEnabled(AppConfig config, string driveLetter)
     {
         if (!config.AutoEject) return;
@@ -3259,7 +3303,7 @@
         catch { /* leave at 0 -- progress bar falls back to "size unknown" */ }
 
         var folderTag = kind == "bd" ? "FullBackup" : "DVD_MakeMkvBackup";
-        var category = kind == "bd" ? "BluRay_Movies" : "DVD_Movies";
+        var category = MovieCategory(kind);   // v4.0.5: 4K_Movies for a 4K disc
         var categoryDir = Path.Combine(outputBase, CategoryFolder(config, category));
         if (config.AutoCategorize || config.UnattendedAutoStart)
         {
@@ -3557,7 +3601,7 @@
         showModeDialog = false;
         var kind = dialogKind;
         var kindForFolder = kind == "bd" ? "BD_MovieOnly" : "DVD_MovieOnly";
-        var category = kind == "bd" ? "BluRay_Movies" : "DVD_Movies";
+        var category = MovieCategory(kind);   // v4.0.5: 4K_Movies for a 4K disc
         ResetResultState();
         selectedMode = (kind == "bd" ? "Blu-ray / 4K UHD" : "DVD Movie Disc") + " (Movie-Only)";
         runningKind = "makemkv";
