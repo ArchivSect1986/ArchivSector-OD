@@ -22,6 +22,7 @@ namespace ArchivSector_OD
     {
         private readonly AppConfig config;
         private bool loading = true, dirty;
+        private readonly List<RadioButton> langRadios = new();   // v4.0.5: Unattended's language choices
         private static string lastPage = "GeneralPage";   // reopened on the section last looked at
 
         public SettingsWindow(AppConfig config)
@@ -65,6 +66,27 @@ namespace ArchivSector_OD
             BatchQueueCheck.IsChecked = config.BatchQueueMode;
             MultiDriveSyncCheck.IsChecked = config.MultiDriveBatchSync;
             MaxConcurrentBox.Text = config.MaxConcurrentRips.ToString();
+
+            // v4.0.5: Unattended Mode's "tracks to keep": a button for each
+            // language, in the same group as "Or keep all tracks".
+            bool allTracks = string.Equals(config.UnattendedTracks, "all", StringComparison.OrdinalIgnoreCase);
+            string savedLang = TrackAutoPick.Languages.Select(l => l.Name)
+                .FirstOrDefault(n => n.Equals(config.UnattendedTrackLanguage, StringComparison.OrdinalIgnoreCase)) ?? "English";
+            foreach (var (name, _) in TrackAutoPick.Languages)
+            {
+                var radio = new RadioButton
+                {
+                    Content = name,
+                    Tag = name,
+                    GroupName = "UnattendedTracks",
+                    Margin = new Thickness(0, 0, 16, 6),
+                    IsChecked = !allTracks && name == savedLang,
+                };
+                langRadios.Add(radio);
+                UnattendedLangPanel.Children.Add(radio);
+            }
+            UnattendedAllRadio.IsChecked = allTracks;
+            UnattendedSubsCheck.IsChecked = config.UnattendedKeepSubtitles;
 
             RefreshDatList();
             RefreshStatuses();
@@ -305,7 +327,10 @@ namespace ArchivSector_OD
                 box.PasswordChanged += (_, _) => Changed();
             GameArtRawgRadio.Checked += (_, _) => Changed();
             GameArtSgdbRadio.Checked += (_, _) => Changed();
-            foreach (var check in new[] { AutoCategorizeCheck, AutoEjectCheck, ToastCheck, SoundCheck, StartupUpdateCheck, LiveLogCheck, DeleteIsoCheck, SeasonalCheck, AutoFetchArtCheck, BatchQueueCheck, MultiDriveSyncCheck })
+            UnattendedAllRadio.Checked += (_, _) => Changed();
+            foreach (var radio in langRadios)
+                radio.Checked += (_, _) => Changed();
+            foreach (var check in new[] { AutoCategorizeCheck, AutoEjectCheck, ToastCheck, SoundCheck, StartupUpdateCheck, LiveLogCheck, DeleteIsoCheck, SeasonalCheck, AutoFetchArtCheck, BatchQueueCheck, MultiDriveSyncCheck, UnattendedSubsCheck })
             {
                 check.Checked += (_, _) => Changed();
                 check.Unchecked += (_, _) => Changed();
@@ -558,6 +583,10 @@ namespace ArchivSector_OD
             c.BatchQueueMode = BatchQueueCheck.IsChecked ?? false;
             c.MultiDriveBatchSync = MultiDriveSyncCheck.IsChecked ?? false;
             c.MaxConcurrentRips = max;
+            var chosenLang = langRadios.FirstOrDefault(r => r.IsChecked == true);
+            c.UnattendedTracks = chosenLang is null ? "all" : "language";
+            if (chosenLang is not null) c.UnattendedTrackLanguage = (string)chosenLang.Tag;
+            c.UnattendedKeepSubtitles = UnattendedSubsCheck.IsChecked ?? true;
         }
 
         // Windows' "Copy as path" wraps paths in quotes ("C:\...\tool.exe"),

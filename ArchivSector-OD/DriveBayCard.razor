@@ -3749,6 +3749,17 @@
                 chosenSubIds = new HashSet<string>();
                 baseName = suggestion;
             }
+            else if (config.UnattendedAutoStart)
+            {
+                // v4.0.5: Unattended Mode picks the tracks by itself (Settings ->
+                // Batch & drives -> "Tracks to keep"), using the same rule as the
+                // track picker's Quick pick buttons, instead of waiting there.
+                var auto = TrackAutoPick.ForUnattended(movie.Tracks, config);
+                chosenAudioIds = auto.AudioIds;
+                chosenSubIds = auto.SubIds;
+                baseName = suggestion;
+                AddLog($"Movie-Only: Unattended picked the tracks by itself ({auto.Reason}): keeping {chosenAudioIds.Count}/{scannedAudio.Count} audio, {chosenSubIds.Count}/{scannedSub.Count} subtitle track(s), output name \"{baseName}\"");
+            }
             else
             {
                 var trackPicker = new TrackPickerWindow(movie.Tracks, suggestion) { Owner = System.Windows.Application.Current.MainWindow };

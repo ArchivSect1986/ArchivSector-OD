@@ -99,6 +99,15 @@ namespace ArchivSector_OD
         // like everything else here, but lives in AppShell's header,
         // matching where the Python app puts its own equivalent.
         public bool UnattendedAutoStart { get; set; } = false;
+
+        // v4.0.5: what Unattended Mode keeps when it picks a movie's tracks
+        // by itself (Settings -> Batch & drives -> "Tracks to keep"):
+        // "language" = one language's tracks, like its Quick pick button
+        // in the track picker; "all" = every track. Only used while
+        // Unattended is on: otherwise the track picker asks as always.
+        public string UnattendedTracks { get; set; } = "language";
+        public string UnattendedTrackLanguage { get; set; } = "English";
+        public bool UnattendedKeepSubtitles { get; set; } = true;
         public string DriveBayStyle { get; set; } = "classic";   // beta 6: drive-bay layout: "classic", "faceplate", or "card"
         public int DriveBayCols { get; set; } = 2;               // columns for the faceplate/card styles (2 or 3)
 

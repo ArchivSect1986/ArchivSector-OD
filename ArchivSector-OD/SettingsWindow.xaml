@@ -426,6 +426,15 @@
                         <TextBox x:Name="MaxConcurrentBox" Width="52" TextAlignment="Center"/>
                         <TextBlock Text="rips at a time" Foreground="{DynamicResource TextSec}" VerticalAlignment="Center" Margin="8,0,0,0"/>
                     </StackPanel>
+
+                    <!-- v4.0.5: what Unattended Mode does on its own -->
+                    <TextBlock Style="{StaticResource Label}" Text="🤖 Unattended Mode: tracks to keep" Margin="0,26,0,0"/>
+                    <TextBlock Style="{StaticResource Help}" Text="With Unattended on, a Movie-Only rip picks the audio and subtitle tracks by itself instead of waiting at the track picker. With Unattended off, the track picker asks as always."/>
+                    <TextBlock Text="One language, like its Quick pick button:" Foreground="{DynamicResource TextSec}" Margin="0,6,0,4"/>
+                    <WrapPanel x:Name="UnattendedLangPanel"/>
+                    <TextBlock Style="{StaticResource CheckHelp}" Text="Its HD audio and a DTS or Dolby Digital track, skipping commentary. A disc with no tracks in that language keeps them all." Margin="0,2,0,8"/>
+                    <CheckBox x:Name="UnattendedSubsCheck" Content="Keep its subtitles (one full track and its forced one)"/>
+                    <RadioButton x:Name="UnattendedAllRadio" GroupName="UnattendedTracks" Content="Or keep all tracks" Margin="0,12,0,0"/>
                 </StackPanel>
 
                 <!-- ✅ Redump checks -->

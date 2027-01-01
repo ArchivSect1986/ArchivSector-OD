@@ -114,62 +114,19 @@ namespace ArchivSector_OD
             MinWidth = 60,
         };
 
+        // v4.0.5: the rule itself lives in TrackAutoPick, shared with
+        // Unattended Mode, so both always keep the same tracks.
         private void PickLanguage(string key)
         {
-            var myAudio = audioRows.Where(r => LangKey(r.Track) == key).ToList();
-            if (myAudio.Count > 0)
-            {
-                var main = myAudio.Where(r => !IsCommentary(r.Track)).ToList();
-                if (main.Count == 0) main = myAudio;
-                var hd = main.FirstOrDefault(r => IsHdAudio(r.Track));
-                var core = main.FirstOrDefault(r => IsDtsOrDolbyDigital(r.Track));
-                var keep = new List<TrackRow>();
-                if (hd is not null) keep.Add(hd);
-                if (core is not null && !ReferenceEquals(core, hd)) keep.Add(core);
-                if (keep.Count == 0) keep.Add(main[0]);
-                foreach (var r in audioRows) r.IsChecked = keep.Contains(r);
-            }
+            bool IsMine(MakeMkvService.TrackInfo t) => LangKey(t) == key;
 
-            var mine = subRows.Where(r => LangKey(r.Track) == key).ToList();
-            var full = mine.FirstOrDefault(r => !IsForced(r.Track));
-            var forced = mine.FirstOrDefault(r => IsForced(r.Track));
-            foreach (var r in subRows) r.IsChecked = ReferenceEquals(r, full) || ReferenceEquals(r, forced);
+            var keepAudio = TrackAutoPick.ChooseAudio(audioRows.Select(r => r.Track).ToList(), IsMine);
+            if (keepAudio is not null)
+                foreach (var r in audioRows) r.IsChecked = keepAudio.Contains(r.Track);
+
+            var keepSubs = TrackAutoPick.ChooseSubs(subRows.Select(r => r.Track).ToList(), IsMine);
+            foreach (var r in subRows) r.IsChecked = keepSubs.Contains(r.Track);
         }
-
-        private static string Describe(MakeMkvService.TrackInfo t) => $"{t.Descriptor} {t.LangName}";
-
-        // Lossless / HD audio: Dolby TrueHD (and Atmos on it), DTS-HD Master
-        // Audio or High Resolution, DTS:X, LPCM.
-        private static bool IsHdAudio(MakeMkvService.TrackInfo t)
-        {
-            var d = Describe(t);
-            return d.Contains("TrueHD", StringComparison.OrdinalIgnoreCase)
-                || d.Contains("Atmos", StringComparison.OrdinalIgnoreCase)
-                || d.Contains("DTS-HD", StringComparison.OrdinalIgnoreCase)
-                || d.Contains("DTS:X", StringComparison.OrdinalIgnoreCase)
-                || d.Contains("LPCM", StringComparison.OrdinalIgnoreCase)
-                || d.Contains("Lossless", StringComparison.OrdinalIgnoreCase);
-        }
-
-        // The everyday kind that plays on anything: DTS (not DTS-HD / DTS:X)
-        // or Dolby Digital (AC3), and Dolby Digital Plus when there's nothing else.
-        private static bool IsDtsOrDolbyDigital(MakeMkvService.TrackInfo t)
-        {
-            if (IsHdAudio(t)) return false;
-            var d = Describe(t);
-            return d.Contains("DTS", StringComparison.OrdinalIgnoreCase)
-                || d.Contains("Dolby Digital", StringComparison.OrdinalIgnoreCase)
-                || d.Contains("AC3", StringComparison.OrdinalIgnoreCase)
-                || d.Contains("AC-3", StringComparison.OrdinalIgnoreCase)
-                || System.Text.RegularExpressions.Regex.IsMatch(d, @"\bDD\b");
-        }
-
-        private static bool IsCommentary(MakeMkvService.TrackInfo t) =>
-            Describe(t).Contains("comment", StringComparison.OrdinalIgnoreCase);
-
-        private static bool IsForced(MakeMkvService.TrackInfo t) =>
-            (t.Descriptor ?? "").Contains("forced", StringComparison.OrdinalIgnoreCase)
-            || (t.LangName ?? "").Contains("forced", StringComparison.OrdinalIgnoreCase);
 
         private static string LangKey(MakeMkvService.TrackInfo t)
         {
