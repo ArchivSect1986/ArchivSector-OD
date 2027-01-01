@@ -115,7 +115,7 @@
                         else
                         {
                             <div class="t-title @(isRunning ? "run" : "")" title="@VolumeTitle">@(string.IsNullOrWhiteSpace(VolumeTitle) ? "DISC DETECTED" : VolumeTitle)</div>
-                            <div class="t-info">@FormatLabel@(!string.IsNullOrEmpty(CapacityLabel) ? " · " + CapacityLabel : "")</div>
+                            <div class="t-info">@FormatLabel@(!string.IsNullOrEmpty(CapacityLabel) ? " · " + CapacityLabel : "")@if (DiscBadges.Count > 0){<span class="disc-badges">@foreach (var bd in DiscBadges){<img src="img/badges/@(bd.File).png" alt="@bd.Name" title="@bd.Name" />}</span>}</div>
                         }
                     </div>
                 </div>
@@ -196,7 +196,7 @@
                         else
                         {
                             <div class="t-title @(isRunning ? "run" : "")" title="@VolumeTitle">@(string.IsNullOrWhiteSpace(VolumeTitle) ? "DISC DETECTED" : VolumeTitle)</div>
-                            <div class="t-info">@FormatLabel@(!string.IsNullOrEmpty(CapacityLabel) ? " · " + CapacityLabel : "")</div>
+                            <div class="t-info">@FormatLabel@(!string.IsNullOrEmpty(CapacityLabel) ? " · " + CapacityLabel : "")@if (DiscBadges.Count > 0){<span class="disc-badges">@foreach (var bd in DiscBadges){<img src="img/badges/@(bd.File).png" alt="@bd.Name" title="@bd.Name" />}</span>}</div>
                         }
                     </div>
                 </div>
@@ -275,6 +275,10 @@
             @if (MediaPresent && !string.IsNullOrEmpty(FormatLabel))
             {
                 <text> • @FormatLabel • @CapacityLabel</text>
+                if (DiscBadges.Count > 0)
+                {
+                    <span class="disc-badges">@foreach (var bd in DiscBadges) { <img src="img/badges/@(bd.File).png" alt="@bd.Name" title="@bd.Name" /> }</span>
+                }
             }
             @if (MediaPresent && !string.IsNullOrEmpty(AacsVersion))
             {
@@ -3982,6 +3986,74 @@
 
     private bool previousBlank = false;
 
+    // v4.0.5: badges next to the disc's size: 4K or HD for a Blu-ray (plus
+    // HDR10 / HDR10+ / Dolby Vision for a 4K disc, read from its clip files,
+    // see HdrInfoService), DVD for a DVD, and the console for a game disc.
+    // The pictures are in wwwroot\img\badges.
+    private HdrInfoService.HdrInfo? hdrInfo;
+    private bool isUhd;
+
+    private async Task DetectHdrAsync()
+    {
+        var letter = DriveLetter;
+        var (uhd, info) = await Task.Run(() => (IsUhdDisc(), HdrInfoService.Detect(letter)));
+        if (bayDisposed || !MediaPresent) return;
+        isUhd = uhd || info is not null;
+        hdrInfo = info;
+        if (info is not null && info.Label.Length > 0) AddLog($"4K disc video: {info.Label}");
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private List<(string File, string Name)> DiscBadges
+    {
+        get
+        {
+            var list = new List<(string, string)>();
+            if (!MediaPresent) return list;
+            switch (Category)
+            {
+                case DiscCategory.BluRay:
+                    list.Add(isUhd ? ("4k", "4K Ultra HD") : ("hd", "HD Blu-ray"));
+                    if (hdrInfo is not null)
+                    {
+                        if (hdrInfo.Hdr10) list.Add(("hdr10", "HDR10"));
+                        if (hdrInfo.HdrPlus) list.Add(("hdr10plus", "HDR10+"));
+                        if (hdrInfo.DolbyVision) list.Add(("dolby-vision", "Dolby Vision"));
+                    }
+                    break;
+                case DiscCategory.Dvd:
+                    list.Add(("dvd", "DVD"));
+                    break;
+                case DiscCategory.Game:
+                    var console = ConsoleBadge(EffectiveGameSystem);
+                    if (console is not null) list.Add(console.Value);
+                    break;
+            }
+            return list;
+        }
+    }
+
+    // The console's badge, from the name disc detection or the Redumper log
+    // gives it. A game disc with no console found is a PC game.
+    private static (string File, string Name)? ConsoleBadge(string system)
+    {
+        var s = (system ?? "").Trim();
+        return s switch
+        {
+            "" => ("pc", "PC game"),
+            "PlayStation 1" or "PlayStation" or "PS1" => ("ps1", s),
+            "PlayStation 2" or "PS2" => ("ps2", s),
+            "PlayStation 3" or "PS3" => ("ps3", s),
+            "PlayStation 4" or "PS4" => ("ps4", s),
+            "PlayStation 5" or "PS5" => ("ps5", s),
+            "Original Xbox" or "Xbox" => ("xbox", "Xbox"),
+            "Xbox 360" => ("xbox-360", s),
+            "Xbox One" => ("xbox-one", s),
+            "PC" or "Windows" => ("pc", "PC game"),
+            _ => null,
+        };
+    }
+
     protected override void OnParametersSet()
     {
         // A blank disc showing up means the tray is closed (a blank disc
@@ -4008,6 +4080,7 @@
             artVersionsFound = 0;
             coverDataUri = null;
             showMetadataDetails = false;
+            hdrInfo = null; isUhd = false;   // v4.0.5
             BatchSyncService.RemoveQueued(DriveLetter);
         }
         else if (!previousMediaPresent && MediaPresent)
@@ -4053,6 +4126,10 @@
 
             // A music CD: its CD-Text names it (album and artist), when it has any.
             if (Category == DiscCategory.Audio) _ = ReadCdTextAsync();
+
+            // v4.0.5: a 4K Blu-ray: HDR10 / HDR10+ / Dolby Vision, from its clip files.
+            hdrInfo = null; isUhd = false;
+            if (Category == DiscCategory.BluRay) _ = DetectHdrAsync();
         }
         previousMediaPresent = MediaPresent;
     }

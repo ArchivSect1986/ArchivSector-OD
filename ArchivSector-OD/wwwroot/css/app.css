@@ -1030,6 +1030,23 @@ body {
             display: block;
         }
 
+    /* v4.0.5: the disc's badges (4K / HD / DVD, HDR10 / HDR10+ / Dolby Vision,
+       the console), next to its size. The pictures are in img/badges. */
+    .disc-badges {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        margin-left: 8px;
+        vertical-align: middle;
+        white-space: nowrap;
+    }
+
+        .disc-badges img {
+            height: 16px;
+            width: auto;
+            display: block;
+        }
+
     /* v4.0.1: click the cover to see it full size. */
     .bay-art-tile img.bay-art-zoom {
         cursor: zoom-in;
