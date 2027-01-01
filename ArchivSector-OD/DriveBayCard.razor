@@ -203,15 +203,15 @@
             </div>
             <div class="cd-acts">
                 <button class="bay-btn bd @(selectedMode == "Blu-ray / 4K UHD" ? "selected" : "")"
-                        disabled="@(Category != DiscCategory.BluRay || healthRunning)"
+                        disabled="@(Category != DiscCategory.BluRay || healthRunning || RipBusy)"
                         title="@(Category != DiscCategory.BluRay ? "Insert a Blu-ray/4K disc to enable this" : "")"
                         @onclick='() => OpenModeDialog("bd")'>🎬 Blu-ray / 4K</button>
                 <button class="bay-btn dvd @(selectedMode == "DVD Movie Disc" ? "selected" : "")"
-                        disabled="@(Category != DiscCategory.Dvd || healthRunning)"
+                        disabled="@(Category != DiscCategory.Dvd || healthRunning || RipBusy)"
                         title="@(Category != DiscCategory.Dvd ? "Insert a DVD to enable this" : "")"
                         @onclick='() => OpenModeDialog("dvd")'>📀 DVD</button>
                 <button class="bay-btn game @(selectedMode == "Game Disc" ? "selected" : "")"
-                        disabled="@(!CanRawDump || healthRunning)"
+                        disabled="@(!CanRawDump || healthRunning || RipBusy)"
                         title="@(!CanRawDump ? "Insert a game or data disc to enable this" : Category == DiscCategory.Unknown ? "Unrecognized disc (e.g. a PC game) -- dumps a raw image with Redumper" : "")"
                         @onclick='() => StartGated(() => RunRedumperDump("Game", "Game Disc", "Games"))'>🎮 Game</button>
             </div>
@@ -458,19 +458,19 @@
     {
     <div class="bay-actions">
         <button class="bay-btn bd @(selectedMode == "Blu-ray / 4K UHD" ? "selected" : "")"
-                disabled="@(Category != DiscCategory.BluRay || healthRunning)"
+                disabled="@(Category != DiscCategory.BluRay || healthRunning || RipBusy)"
                 title="@(Category != DiscCategory.BluRay ? "Insert a Blu-ray/4K disc to enable this" : "")"
                 @onclick='() => OpenModeDialog("bd")'>
             🎬 Blu-ray / 4K UHD (MakeMKV Backup Decrypt)
         </button>
         <button class="bay-btn dvd @(selectedMode == "DVD Movie Disc" ? "selected" : "")"
-                disabled="@(Category != DiscCategory.Dvd || healthRunning)"
+                disabled="@(Category != DiscCategory.Dvd || healthRunning || RipBusy)"
                 title="@(Category != DiscCategory.Dvd ? "Insert a DVD to enable this" : "")"
                 @onclick='() => OpenModeDialog("dvd")'>
             📀 DVD Movie Disc (ISO Dump / Movie-Only MKV)
         </button>
         <button class="bay-btn game @(selectedMode == "Game Disc" ? "selected" : "")"
-                disabled="@(!CanRawDump || healthRunning)"
+                disabled="@(!CanRawDump || healthRunning || RipBusy)"
                 title="@(!CanRawDump ? "Insert a game or data disc to enable this" : Category == DiscCategory.Unknown ? "Unrecognized disc (e.g. a PC game) -- dumps a raw image with Redumper" : "")"
                 @onclick='() => StartGated(() => RunRedumperDump("Game", "Game Disc", "Games"))'>
             🎮 Game Disc / Raw ISO (Redumper)
@@ -2641,6 +2641,7 @@
 
     private void OpenModeDialog(string kind)
     {
+        if (RipBusy) return;   // v4.0.5: never over a rip that's going
         ResetResultState();
         dialogKind = kind;
         selectedMode = kind == "bd" ? "Blu-ray / 4K UHD" : "DVD Movie Disc";
@@ -2993,7 +2994,31 @@
         }
     }
 
-    private async Task RunRedumperDump(string folderPrefix, string operationLabel, string category)
+    // v4.0.5: one rip per drive at a time. A Movie-Only run used to leave the
+    // bay's buttons working while its title and track pickers were open, so a
+    // second click started a second MakeMKV on the same drive: the two fought
+    // over the disc and the output file ("being used by another process"),
+    // and the first run stopped. RipBusy covers the whole run, pickers
+    // included, and the rip buttons are greyed out for as long as it's true.
+    private bool jobActive;
+    private bool RipBusy => jobActive || isRunning || isResolving || isVerifying || burnRunning;
+
+    private async Task RunExclusive(Func<Task> job)
+    {
+        if (RipBusy)
+        {
+            AddLog("[WARNING] This drive is already busy: wait for the current job to finish, or cancel it first.");
+            return;
+        }
+        jobActive = true;
+        try { await job(); }
+        finally { jobActive = false; StateHasChanged(); }
+    }
+
+    private Task RunRedumperDump(string folderPrefix, string operationLabel, string category) =>
+        RunExclusive(() => RunRedumperDumpCore(folderPrefix, operationLabel, category));
+
+    private async Task RunRedumperDumpCore(string folderPrefix, string operationLabel, string category)
     {
         showModeDialog = false;
         ResetResultState();
@@ -3246,7 +3271,9 @@
         StateHasChanged();
     }
 
-    private async Task RunFullBackup()
+    private Task RunFullBackup() => RunExclusive(RunFullBackupCore);   // v4.0.5
+
+    private async Task RunFullBackupCore()
     {
         showModeDialog = false;
         var kind = dialogKind;
@@ -3600,7 +3627,9 @@
         StateHasChanged();
     }
 
-    private async Task PickMovieOnly()
+    private Task PickMovieOnly() => RunExclusive(PickMovieOnlyCore);   // v4.0.5
+
+    private async Task PickMovieOnlyCore()
     {
         showModeDialog = false;
         var kind = dialogKind;

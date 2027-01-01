@@ -163,6 +163,73 @@ namespace ArchivSector_OD
             public string? LibreDriveLine;
         }
 
+        // v4.0.5: why a MakeMKV backup or Movie-Only failed. Only the last 300
+        // characters of its output used to be kept, which usually cut off the
+        // actual reason. Now the lines that say what went wrong (read errors,
+        // failed writes, hash check failures and so on) are picked out of
+        // MakeMKV's messages, and its whole output is saved to
+        // Logs\MakeMKV\ so nothing is lost; the message says where.
+        private static readonly System.Text.RegularExpressions.Regex MsgLine =
+            new(@"^MSG:\d+,\d+,\d+,""((?:[^""\\]|\\.)*)""", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        private static readonly string[] TroubleWords =
+        {
+            "error", "fail", "cannot", "can't", "unable", "corrupt", "timeout", "timed out",
+            "abort", "hash check", "invalid", "denied", "no space", "disk full", "medium", "scsi",
+        };
+
+        private static readonly string[] RobotPrefixes =
+        {
+            "PRGV:", "PRGC:", "PRGT:", "DRV:", "TINFO:", "SINFO:", "CINFO:", "TCOUNT:",
+        };
+
+        private static string DescribeFailure(string stdout, string stderr, int exitCode, string discIndex, string what)
+        {
+            string? savedTo = null;
+            try
+            {
+                var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ArchivSector-OD", "Logs", "MakeMKV");
+                Directory.CreateDirectory(dir);
+                var file = Path.Combine(dir, $"makemkv_{what}_disc{discIndex}_{DateTime.Now:yyyy-MM-dd_HH-mm-ss}.log");
+                File.WriteAllText(file,
+                    $"makemkvcon {what}, disc:{discIndex}, exit code {exitCode}\r\n\r\n--- output ---\r\n{stdout}\r\n\r\n--- errors ---\r\n{stderr}");
+                savedTo = file;
+            }
+            catch { /* the summary below still goes to the log */ }
+
+            var reasons = new List<string>();
+            foreach (var raw in (stdout + "\n" + stderr).Split('\n'))
+            {
+                var line = raw.Trim();
+                if (line.Length == 0 || RobotPrefixes.Any(p => line.StartsWith(p, StringComparison.Ordinal))) continue;
+
+                var m = MsgLine.Match(line);
+                string text = m.Success ? m.Groups[1].Value.Replace("\\\"", "\"") : line;
+
+                if (text.Contains("titles saved", StringComparison.OrdinalIgnoreCase)
+                    || text.StartsWith("Copy complete", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!TroubleWords.Any(w => text.Contains(w, StringComparison.OrdinalIgnoreCase))) continue;
+                if (text.Length > 220) text = text[..220] + "…";
+                if (!reasons.Contains(text)) reasons.Add(text);
+            }
+
+            string summary;
+            if (reasons.Count > 0)
+            {
+                summary = string.Join(" | ", reasons.TakeLast(5));
+            }
+            else
+            {
+                var captured = !string.IsNullOrWhiteSpace(stderr) ? stderr : stdout;
+                summary = string.IsNullOrWhiteSpace(captured)
+                    ? $"MakeMKV {what} failed (no output captured)."
+                    : captured.Length > 300 ? captured[^300..] : captured;
+            }
+            summary += $" (exit code {exitCode})";
+            if (savedTo is not null) summary += $"\nMakeMKV's full output: {savedTo}";
+            return summary;
+        }
+
         public static BackupResult RunBackup(string exePath, string discIndex, string outputFolder, string? destinationOverride = null, Action<Process>? onProcessStarted = null)
         {
             try
@@ -209,13 +276,10 @@ namespace ArchivSector_OD
 
                 if (!success)
                 {
-                    var captured = !string.IsNullOrWhiteSpace(stderr) ? stderr : stdout;
                     return new BackupResult
                     {
                         LibreDriveLine = libreLine,
-                        ErrorMessage = string.IsNullOrWhiteSpace(captured)
-                            ? "MakeMKV backup failed (no output captured)."
-                            : captured.Length > 300 ? captured.Substring(captured.Length - 300) : captured
+                        ErrorMessage = DescribeFailure(stdout, stderr, proc.ExitCode, discIndex, "backup")   // v4.0.5
                     };
                 }
 
@@ -401,13 +465,10 @@ namespace ArchivSector_OD
 
                 if (!success)
                 {
-                    var captured = !string.IsNullOrWhiteSpace(stderr) ? stderr : stdout;
                     return new ExtractResult
                     {
                         LibreDriveLine = libreLine,
-                        ErrorMessage = string.IsNullOrWhiteSpace(captured)
-                            ? "MakeMKV movie extraction failed (no output captured)."
-                            : captured.Length > 300 ? captured.Substring(captured.Length - 300) : captured
+                        ErrorMessage = DescribeFailure(stdout, stderr, proc.ExitCode, discIndex, "movie-only")   // v4.0.5
                     };
                 }
 
