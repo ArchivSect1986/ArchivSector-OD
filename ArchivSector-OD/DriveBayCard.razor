@@ -3991,13 +3991,16 @@
     // see HdrInfoService), DVD for a DVD, and the console for a game disc.
     // The pictures are in wwwroot\img\badges.
     private HdrInfoService.HdrInfo? hdrInfo;
-    private bool isUhd;
+    private bool? isUhd;          // null until the disc has been read, so a 4K disc never shows HD first
+    private bool hdrStarted;      // the read has started for the disc that's in now
+    private int hdrDisc;          // goes up with every disc change, so a slow read can't land on the next disc
 
     private async Task DetectHdrAsync()
     {
         var letter = DriveLetter;
+        int disc = hdrDisc;
         var (uhd, info) = await Task.Run(() => (IsUhdDisc(), HdrInfoService.Detect(letter)));
-        if (bayDisposed || !MediaPresent) return;
+        if (bayDisposed || !MediaPresent || disc != hdrDisc) return;
         isUhd = uhd || info is not null;
         hdrInfo = info;
         if (info is not null && info.Label.Length > 0) AddLog($"4K disc video: {info.Label}");
@@ -4013,7 +4016,8 @@
             switch (Category)
             {
                 case DiscCategory.BluRay:
-                    list.Add(isUhd ? ("4k", "4K Ultra HD") : ("hd", "HD Blu-ray"));
+                    if (isUhd is null) break;   // still reading the disc
+                    list.Add(isUhd.Value ? ("4k", "4K Ultra HD") : ("hd", "HD Blu-ray"));
                     if (hdrInfo is not null)
                     {
                         if (hdrInfo.Hdr10) list.Add(("hdr10", "HDR10"));
@@ -4080,7 +4084,7 @@
             artVersionsFound = 0;
             coverDataUri = null;
             showMetadataDetails = false;
-            hdrInfo = null; isUhd = false;   // v4.0.5
+            hdrInfo = null; isUhd = null; hdrStarted = false; hdrDisc++;   // v4.0.5
             BatchSyncService.RemoveQueued(DriveLetter);
         }
         else if (!previousMediaPresent && MediaPresent)
@@ -4127,9 +4131,15 @@
             // A music CD: its CD-Text names it (album and artist), when it has any.
             if (Category == DiscCategory.Audio) _ = ReadCdTextAsync();
 
-            // v4.0.5: a 4K Blu-ray: HDR10 / HDR10+ / Dolby Vision, from its clip files.
-            hdrInfo = null; isUhd = false;
-            if (Category == DiscCategory.BluRay) _ = DetectHdrAsync();
+            hdrInfo = null; isUhd = null; hdrStarted = false; hdrDisc++;   // v4.0.5
+        }
+
+        // v4.0.5: a Blu-ray: 4K or HD, and HDR10 / HDR10+ / Dolby Vision from
+        // its clip files. Read once for each disc.
+        if (MediaPresent && Category == DiscCategory.BluRay && !hdrStarted)
+        {
+            hdrStarted = true;
+            _ = DetectHdrAsync();
         }
         previousMediaPresent = MediaPresent;
     }

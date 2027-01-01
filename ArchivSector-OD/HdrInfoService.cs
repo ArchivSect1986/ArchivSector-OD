@@ -116,7 +116,7 @@ namespace ArchivSector_OD
                         if (info + infoLen > b.Length) break;
                         int type = b[info];
                         // HEVC: [type][format | frame rate][aspect ratio | flags]
-                        //       [dynamic range | colour space][cr flag | HDR10+ flag | ...]
+                        //       [dynamic range | colour space][HDR10+ flag | ...]
                         if (type == 0x24 && infoLen >= 4)
                         {
                             anyHevc = true;
@@ -124,7 +124,7 @@ namespace ArchivSector_OD
                             if (range == 0) sdr = true;
                             else if (range == 1) hdr10 = true;
                             else if (range == 2) dv = true;
-                            if (infoLen >= 5 && (b[info + 4] & 0x40) != 0) hdrPlus = true;
+                            if (infoLen >= 5 && (b[info + 4] & 0x80) != 0) hdrPlus = true;
                         }
                         p = info + infoLen;
                     }
