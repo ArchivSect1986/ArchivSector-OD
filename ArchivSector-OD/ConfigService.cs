@@ -108,6 +108,14 @@ namespace ArchivSector_OD
         public string UnattendedTracks { get; set; } = "language";
         public string UnattendedTrackLanguage { get; set; } = "English";
         public bool UnattendedKeepSubtitles { get; set; } = true;
+
+        // v4.0.5: what Unattended Mode makes of a movie disc, set by the two
+        // pills in the header: "Unattended" = "full", a Full Backup as always
+        // (a Blu-ray's decrypted ISO, a DVD's raw sector ISO); "Unattended
+        // MKV" = "mkv", a Movie-Only MKV of the main movie. Only one is on at
+        // a time; with neither on (UnattendedAutoStart false), nothing starts
+        // by itself and the bay's buttons ask as always.
+        public string UnattendedMakes { get; set; } = "full";
         public string DriveBayStyle { get; set; } = "classic";   // beta 6: drive-bay layout: "classic", "faceplate", or "card"
         public int DriveBayCols { get; set; } = 2;               // columns for the faceplate/card styles (2 or 3)
 

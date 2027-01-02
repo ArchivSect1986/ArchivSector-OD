@@ -1,4 +1,5 @@
 ﻿using System.Windows;
+using System.Windows.Threading;
 
 namespace ArchivSector_OD
 {
@@ -17,7 +18,53 @@ namespace ArchivSector_OD
             public string SizeGb { get; set; } = "";
         }
 
-        public TitlePickerWindow(List<MakeMkvService.TitleInfo> titles)
+        // v4.0.5: true when Unattended's countdown ran out and the ticked
+        // title was started by itself (no one clicked).
+        public bool PickedByCountdown { get; private set; }
+
+        private readonly DispatcherTimer? countdown;
+        private int secondsLeft;
+
+        // v4.0.5: is the longest title clearly the movie? Not when it's short
+        // (a TV or extras disc), or when other titles are about as long
+        // (within 2 minutes) but differ in size: two cuts of the film, or a
+        // disc hiding the real film among look-alike playlists. Two or three
+        // titles of the same length AND size (within 2%) are copies of the
+        // same movie (many 4K discs have one with another opening logo or
+        // language), so the first is used. Unattended only starts a title by
+        // itself when this says yes. "why" says what it decided, for the log.
+        public static bool IsMainTitleClear(List<MakeMkvService.TitleInfo> titles, out string why)
+        {
+            why = "";
+            if (titles.Count == 0) { why = "no titles"; return false; }
+            var longest = titles[0];
+            if (longest.Seconds < 40 * 60)
+            {
+                why = $"the longest title is only {FormatDuration(longest.Seconds)}, so this may be a TV or extras disc";
+                return false;
+            }
+            var alike = titles.Where(t => longest.Seconds - t.Seconds < 120).ToList();
+            if (alike.Count == 1) return true;
+
+            bool sameSize = longest.SizeBytes > 0
+                && alike.All(t => Math.Abs(t.SizeBytes - longest.SizeBytes) <= longest.SizeBytes * 0.02);
+            if (alike.Count <= 3 && sameSize)
+            {
+                why = $"{alike.Count} titles are copies of the same movie (same length and size), so the first is used";
+                return true;
+            }
+
+            string list = string.Join(", ", alike.Take(5).Select(t =>
+                $"{(string.IsNullOrWhiteSpace(t.Name) ? "Title " + (titles.IndexOf(t) + 1) : t.Name.Trim())} ({FormatDuration(t.Seconds)}, {t.SizeBytes / (1024.0 * 1024 * 1024):F2} GB)"));
+            why = $"{alike.Count} titles are about {FormatDuration(longest.Seconds)} long but not the same size: {list}"
+                + (alike.Count > 5 ? ", …" : "");
+            return false;
+        }
+
+        // countdownSeconds > 0 (Unattended Mode): the ticked title starts by
+        // itself when the time runs out. Any click or key in the window stops
+        // the countdown, and then it waits for Extract as usual.
+        public TitlePickerWindow(List<MakeMkvService.TitleInfo> titles, int countdownSeconds = 0)
         {
             InitializeComponent();
             // Beta 5: the theme picked in the 🎨 menu, followed while open.
@@ -40,6 +87,43 @@ namespace ArchivSector_OD
             TitleList.ItemsSource = rows;
             if (rows.Count > 0) TitleList.SelectedItems.Add(rows[0]);   // the longest, ticked to start with
             UpdateButton();
+
+            if (countdownSeconds > 0 && rows.Count > 0)
+            {
+                secondsLeft = countdownSeconds;
+                countdown = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+                countdown.Tick += (_, _) =>
+                {
+                    secondsLeft--;
+                    if (secondsLeft <= 0)
+                    {
+                        countdown.Stop();
+                        PickedByCountdown = true;
+                        ExtractButton_Click(this, new RoutedEventArgs());
+                        return;
+                    }
+                    ShowCountdown();
+                };
+                ShowCountdown();
+                CountdownText.Visibility = Visibility.Visible;
+                PreviewMouseDown += (_, _) => StopCountdown();
+                PreviewKeyDown += (_, _) => StopCountdown();
+                Loaded += (_, _) => countdown.Start();
+            }
+        }
+
+        private string FirstTicked() =>
+            TitleList.Items.OfType<TitleRow>().FirstOrDefault(r => TitleList.SelectedItems.Contains(r))?.Name.Replace(" · likely the film", "") ?? "";
+
+        private void ShowCountdown() =>
+            CountdownText.Text = $"🤖 Unattended: starting \"{FirstTicked()}\" in {secondsLeft} s. Click anywhere to stop and choose.";
+
+        private void StopCountdown()
+        {
+            if (countdown is null || !countdown.IsEnabled) return;
+            countdown.Stop();
+            CountdownText.Text = "Countdown stopped: tick the titles you want and click Extract.";
+            CountdownText.Foreground = (System.Windows.Media.Brush)FindResource("Muted");
         }
 
         private void TitleList_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e) => UpdateButton();
@@ -74,6 +158,7 @@ namespace ArchivSector_OD
 
         protected override void OnClosed(EventArgs e)
         {
+            countdown?.Stop();
             tcs.TrySetResult(null);
             base.OnClosed(e);
         }

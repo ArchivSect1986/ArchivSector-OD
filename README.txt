@@ -408,12 +408,26 @@ The full list of changes, beta by beta, is in CHANGELOG.md on GitHub.
 
 🔁 Unattended Mode & Batch Queue Mode
 • Unattended Mode (toggle in the top bar): auto-starts ripping the
-  moment a disc is detected. Blu-rays always go Full Backup and DVDs
-  always go Raw Sector ISO — no prompts. Each disc goes into its size
+  moment a disc is detected (after 10 seconds, so the drive has finished
+  reading it). Blu-rays go Full Backup and DVDs go Raw Sector ISO — no
+  prompts. Each disc goes into its size
   folder and is named after the disc title. If that
   name already exists, the new rip is saved as "Title (2)", "(3)", etc.
   instead of overwriting. Low-disk-space and MakeMKV-license warnings
-  are logged instead of stopping to ask.
+  are logged instead of stopping to ask. A disc is only started once:
+  one you cancel is left alone until the next disc goes in.
+• Unattended MKV (the toggle next to it): the same, but every movie
+  disc becomes a Movie-Only MKV of the main movie. The title list starts
+  the longest title by itself after a 30-second countdown (a click stops
+  it); copies of the same movie (same length and size) count as one, and
+  when it can't tell which title is the movie, it waits for you with a
+  notification. The audio and subtitle tracks are picked by themselves
+  from Settings → Batch & drives → "Tracks to keep": one language (its
+  HD audio, a DTS or Dolby Digital track, and optionally its subtitles
+  plus the forced ones), or all tracks. Games still go Full Backup.
+• Only one of the two is on at a time. With either on, a drive bay's
+  Blu-ray / DVD button goes straight to what it makes; with both off,
+  it asks Full Backup or Movie-Only as always.
 • Batch Queue Mode: keeps auto-starting every disc you swap in, with a
   running per-drive "BATCH QUEUE: N DONE" counter and auto-eject between
   discs. (With Unattended Mode off, it still asks Full Backup vs

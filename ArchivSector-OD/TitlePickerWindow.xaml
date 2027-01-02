@@ -37,9 +37,18 @@
             </ListBox.ItemTemplate>
         </ListBox>
 
-        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-            <Button x:Name="CancelButton" Content="Cancel" MinWidth="90" Margin="0,0,8,0" Click="CancelButton_Click"/>
-            <Button x:Name="ExtractButton" Content="Extract 1 Title" Style="{DynamicResource SaveButton}" FontWeight="Bold" MinWidth="160" Click="ExtractButton_Click"/>
-        </StackPanel>
+        <Grid Grid.Row="2" Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <!-- v4.0.5: Unattended Mode's countdown (hidden otherwise) -->
+            <TextBlock x:Name="CountdownText" Grid.Column="0" Visibility="Collapsed" TextWrapping="Wrap" VerticalAlignment="Center"
+                       Foreground="{DynamicResource Accent}" FontWeight="SemiBold" FontSize="12" Margin="0,0,12,0"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Button x:Name="CancelButton" Content="Cancel" MinWidth="90" Margin="0,0,8,0" Click="CancelButton_Click"/>
+                <Button x:Name="ExtractButton" Content="Extract 1 Title" Style="{DynamicResource SaveButton}" FontWeight="Bold" MinWidth="160" Click="ExtractButton_Click"/>
+            </StackPanel>
+        </Grid>
     </Grid>
 </Window>

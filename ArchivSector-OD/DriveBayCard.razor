@@ -205,11 +205,11 @@
                 <button class="bay-btn bd @(selectedMode == "Blu-ray / 4K UHD" ? "selected" : "")"
                         disabled="@(Category != DiscCategory.BluRay || healthRunning || RipBusy)"
                         title="@(Category != DiscCategory.BluRay ? "Insert a Blu-ray/4K disc to enable this" : "")"
-                        @onclick='() => OpenModeDialog("bd")'>🎬 Blu-ray / 4K</button>
+                        @onclick='() => BayButton("bd")'>🎬 Blu-ray / 4K</button>
                 <button class="bay-btn dvd @(selectedMode == "DVD Movie Disc" ? "selected" : "")"
                         disabled="@(Category != DiscCategory.Dvd || healthRunning || RipBusy)"
                         title="@(Category != DiscCategory.Dvd ? "Insert a DVD to enable this" : "")"
-                        @onclick='() => OpenModeDialog("dvd")'>📀 DVD</button>
+                        @onclick='() => BayButton("dvd")'>📀 DVD</button>
                 <button class="bay-btn game @(selectedMode == "Game Disc" ? "selected" : "")"
                         disabled="@(!CanRawDump || healthRunning || RipBusy)"
                         title="@(!CanRawDump ? "Insert a game or data disc to enable this" : Category == DiscCategory.Unknown ? "Unrecognized disc (e.g. a PC game) -- dumps a raw image with Redumper" : "")"
@@ -421,6 +421,16 @@
         </p>
     }
 
+    @if (autoStartIn > 0)
+    {
+        @* v4.0.5: Unattended's 10-second wait, so the bay doesn't look idle. *@
+        <p class="bay-meta" style="margin-top: -4px; margin-bottom: 8px; color: var(--accent);">
+            🤖 @autoStartWhat starts in @autoStartIn s…
+            <button class="shortcut-btn" style="margin-left: 6px;" @onclick="StopAutoStart"
+                    title="Leave this disc alone (put in the next disc, or click a button to rip it yourself)">✖ Don't start</button>
+        </p>
+    }
+
     @if (isQueuedForBatch)
     {
         <p class="bay-meta" style="margin-top: -4px; margin-bottom: 8px; color: var(--amber);">
@@ -460,13 +470,13 @@
         <button class="bay-btn bd @(selectedMode == "Blu-ray / 4K UHD" ? "selected" : "")"
                 disabled="@(Category != DiscCategory.BluRay || healthRunning || RipBusy)"
                 title="@(Category != DiscCategory.BluRay ? "Insert a Blu-ray/4K disc to enable this" : "")"
-                @onclick='() => OpenModeDialog("bd")'>
+                @onclick='() => BayButton("bd")'>
             🎬 Blu-ray / 4K UHD (MakeMKV Backup Decrypt)
         </button>
         <button class="bay-btn dvd @(selectedMode == "DVD Movie Disc" ? "selected" : "")"
                 disabled="@(Category != DiscCategory.Dvd || healthRunning || RipBusy)"
                 title="@(Category != DiscCategory.Dvd ? "Insert a DVD to enable this" : "")"
-                @onclick='() => OpenModeDialog("dvd")'>
+                @onclick='() => BayButton("dvd")'>
             📀 DVD Movie Disc (ISO Dump / Movie-Only MKV)
         </button>
         <button class="bay-btn game @(selectedMode == "Game Disc" ? "selected" : "")"
@@ -753,7 +763,7 @@
                 else
                 {
                     <button class="modal-btn" @onclick="ManualFullBackup">🔓 Decrypted ISO (via MakeMKV)</button>
-                    <button class="modal-btn" @onclick='() => StartGated(() => RunRedumperDump("DVD_RawISO", "DVD Raw Sector ISO", "DVD_Movies"))'>Raw Sector ISO Dump (Redumper / own reader)</button>
+                    <button class="modal-btn" @onclick="ManualRawDvd">Raw Sector ISO Dump (Redumper / own reader)</button>
                 }
                 <button class="modal-btn" @onclick="ManualMovieOnly">Movie-Only MKV</button>
                 <button class="modal-btn cancel" @onclick="CloseModeDialog">Cancel</button>
@@ -883,6 +893,19 @@
     private CancellationTokenSource? isoCts;      // beta 5: Cancel for the own ISO build
     private bool showModeDialog = false;
     private string dialogKind = "bd";
+    // v4.0.5: the disc Unattended last started in this drive, so the same disc
+    // isn't started again when the drive blinks "no disc" after a rip or a
+    // cancel. One more try is allowed when the first stopped within a minute
+    // without being cancelled (the disc wasn't ready yet).
+    private string? autoDiscKey;
+    private int autoStartIn;          // v4.0.5: seconds left before Unattended starts (0 = not waiting)
+    private bool autoStartStop;       // Eject or "Don't start" clicked while waiting
+    private bool autoStopped;         // ...and so this disc is left alone
+    private string autoStartWhat = "Unattended";
+
+    private void StopAutoStart() => autoStartStop = true;
+    private int autoTries;
+    private DateTime autoStartedAt, autoEndedAt;
     private bool wasCancelled = false;
     private string? notBuiltMessage = null;
     private string? preflightBlockedReason = null;
@@ -1434,7 +1457,7 @@
 
     private async Task TryAutoStart()
     {
-        if (isRunning || showModeDialog || healthRunning || burnRunning || burnedDiscInDrive) return;
+        if (isRunning || showModeDialog || healthRunning || burnRunning || burnedDiscInDrive || RipBusy) return;
         // Something else is using the drive (the Burn tab's burn queue, a burn,
         // or a health check after burning): never auto-rip the fresh disc.
         if (RipActivity.IsDriveBusy(DriveLetter) || BurnService.IsBusy(DriveLetter)) return;
@@ -1445,18 +1468,100 @@
         bool batch = config.BatchQueueMode;
         if (!unattended && !batch) return;
 
+        // v4.0.5: give the drive a moment to finish reading a disc that just
+        // went in (or was there when the app started). Started straight away,
+        // MakeMKV could find it not ready and stop with "Backup failed".
+        // A countdown on the bay while it waits; Eject or "Don't start" stops it.
+        if (autoStartIn > 0) return;   // already counting down for this disc
+        autoStartWhat = !unattended ? "Batch Queue" : config.UnattendedMakes == "mkv" ? "Unattended MKV" : "Unattended";
+        AddLog($"Disc found: {autoStartWhat} starts in 10 s, once the drive has finished reading it");
+        autoStartStop = false;
+        for (autoStartIn = 10; autoStartIn > 0 && !autoStartStop; autoStartIn--)
+        {
+            StateHasChanged();
+            await Task.Delay(1000);
+        }
+        bool stopped = autoStartStop;
+        autoStartIn = 0;
+        autoStartStop = false;
+        StateHasChanged();
+        if (stopped)
+        {
+            // Not started again when the drive blinks "no disc".
+            autoDiscKey = $"{VolumeTitle}|{Category}";
+            autoTries = 2;
+            autoStopped = true;
+            AddLog("Unattended: not starting this disc (stopped). Put in the next disc, or click a button to rip it yourself.");
+            return;
+        }
+        if (!MediaPresent || isRunning || showModeDialog || healthRunning || burnRunning || burnedDiscInDrive || RipBusy) return;
+        if (RipActivity.IsDriveBusy(DriveLetter) || BurnService.IsBusy(DriveLetter)) return;
+        if (Category != DiscCategory.BluRay && Category != DiscCategory.Dvd && Category != DiscCategory.Game) return;
+        config = ConfigService.Load();
+        unattended = config.UnattendedAutoStart;
+        batch = config.BatchQueueMode;
+        if (!unattended && !batch) return;
+
+        // v4.0.5: the same disc isn't started twice. A drive blinks "no disc"
+        // for a moment after MakeMKV stops, which looked like a new disc, so a
+        // cancelled (or finished) rip started all over again.
+        string key = $"{VolumeTitle}|{Category}";
+        if (key == autoDiscKey)
+        {
+            bool quickFail = !wasCancelled && autoTries < 2
+                && autoEndedAt > autoStartedAt && (autoEndedAt - autoStartedAt).TotalSeconds < 60;
+            if (!quickFail)
+            {
+                AddLog(wasCancelled || autoStopped
+                    ? "Unattended: not starting this disc again, because it was cancelled. Put in the next disc, or click a button to rip this one yourself."
+                    : "Unattended: this disc was already started once, so it isn't started again. Put in the next disc, or click a button to rip it yourself.");
+                StateHasChanged();
+                return;
+            }
+            AddLog("Unattended: the last try stopped right away (the disc may not have been ready), so trying once more");
+        }
+        else
+        {
+            autoDiscKey = key;
+            autoTries = 0;
+            autoStopped = false;
+        }
+        autoTries++;
+        wasCancelled = false;
+
         AddLog(unattended ? "Unattended Auto-Start triggered." : "Batch Queue: disc detected, auto-starting.");
 
-        Func<Task> pipeline = Category switch
+        // v4.0.5: Unattended (the header's "Unattended" pill) makes a Full
+        // Backup as always: a Blu-ray's decrypted ISO, a DVD's raw sector ISO.
+        // "Unattended MKV" (the pill beside it) makes a Movie-Only MKV of the
+        // main movie instead. Games always make a Full Backup.
+        string kind = Category == DiscCategory.BluRay ? "bd" : "dvd";
+        string choice = UnattendedMode(config, kind, Category == DiscCategory.Game);
+        if (unattended && choice == "mkv")
+            AddLog("Unattended MKV: making a Movie-Only MKV of the main movie");
+
+        Func<Task> work = Category switch
         {
             DiscCategory.BluRay => unattended
-                ? (Func<Task>)(() => { dialogKind = "bd"; return RunFullBackup(); })
+                ? (choice == "mkv"
+                    ? (Func<Task>)(() => { dialogKind = "bd"; return PickMovieOnly(); })
+                    : (Func<Task>)(() => { dialogKind = "bd"; return RunFullBackup(); }))
                 : (Func<Task>)(() => { OpenModeDialog("bd"); return Task.CompletedTask; }),
             DiscCategory.Dvd => unattended
-                ? (Func<Task>)(() => RunRedumperDump("DVD_RawISO", "DVD Raw Sector ISO", "DVD_Movies"))
+                ? (choice == "mkv"
+                    ? (Func<Task>)(() => { dialogKind = "dvd"; return PickMovieOnly(); })
+                    : (Func<Task>)(() => RunRedumperDump("DVD_RawISO", "DVD Raw Sector ISO", "DVD_Movies")))
                 : (Func<Task>)(() => { OpenModeDialog("dvd"); return Task.CompletedTask; }),
             DiscCategory.Game => () => RunRedumperDump("Game", "Game Disc", "Games"),
             _ => () => Task.CompletedTask,
+        };
+        // Times the run, so a try that stopped right away can be tried once more.
+        Func<Task> pipeline = async () =>
+        {
+            autoStartedAt = DateTime.Now;
+            autoEndedAt = DateTime.MinValue;
+            await work();
+            autoEndedAt = DateTime.Now;
         };
 
         if (config.MultiDriveBatchSync)
@@ -1480,6 +1585,35 @@
         {
             await pipeline();
         }
+    }
+
+    // v4.0.5: what Unattended makes of this disc: "mkv" with Unattended MKV
+    // on, otherwise "full" (a Blu-ray's Full Backup; "raw" for a DVD, its raw
+    // sector ISO, as Unattended has always made). Games: "full".
+    private static string UnattendedMode(AppConfig config, string kind, bool game = false) =>
+        game ? "full" : config.UnattendedMakes == "mkv" ? "mkv" : kind == "bd" ? "full" : "raw";
+
+    // v4.0.5: the bay's Blu-ray / DVD button. The Full Backup / Movie-Only
+    // dialog only comes up with Unattended off; with Unattended on, it goes
+    // straight to what Unattended makes (Full Backup, or the title list for
+    // Unattended MKV).
+    private Task BayButton(string kind)
+    {
+        if (RipBusy) return Task.CompletedTask;
+        var config = ConfigService.Load();
+        OpenModeDialog(kind);
+        if (!config.UnattendedAutoStart) return Task.CompletedTask;
+
+        string mode = UnattendedMode(config, kind);
+        AddLog(mode == "mkv"
+            ? "Unattended MKV is on: making a Movie-Only MKV (turn it off to choose)"
+            : $"Unattended is on: making a {(mode == "raw" ? "raw sector ISO" : "Full Backup")} (turn it off to choose)");
+        return mode switch
+        {
+            "mkv" => ManualMovieOnly(),
+            "raw" => ManualRawDvd(),
+            _ => ManualFullBackup(),
+        };
     }
 
     private void ToggleOmnidriveConfirmed(ChangeEventArgs e)
@@ -2619,6 +2753,7 @@
         StateHasChanged();
 
         bool wasOpen = trayIsOpen;
+        if (autoStartIn > 0) autoStartStop = true;   // v4.0.5: Eject during Unattended's wait: don't start
         AddLog(wasOpen ? "Close tray requested" : "Eject requested");
         // A blank disc (or one Windows can't read) has no file system, and
         // Windows' normal Eject quietly does nothing for it -- so those go
@@ -2854,6 +2989,12 @@
         var kind = dialogKind;
         showModeDialog = false;
         return StartGated(() => { dialogKind = kind; return PickMovieOnly(); });
+    }
+
+    private Task ManualRawDvd()
+    {
+        showModeDialog = false;
+        return StartGated(() => RunRedumperDump("DVD_RawISO", "DVD Raw Sector ISO", "DVD_Movies"));
     }
 
     // Now goes through BatchSyncService the same as TryAutoStart, so a
@@ -3679,10 +3820,21 @@
         AddLog("Movie-Only: scanning titles");
         StateHasChanged();
 
+        wasCancelled = false;
         var titles = await Task.Run(() => MakeMkvService.ScanTitles(exe, indexResult.DiscIndex!));
 
         isRunning = false;
         StateHasChanged();
+
+        // v4.0.5: Cancel clicked while MakeMKV was scanning the titles: the
+        // scan can't be stopped halfway, but nothing goes on after it.
+        if (wasCancelled)
+        {
+            AddLog("Movie-Only: cancelled while scanning the titles");
+            selectedMode = null;
+            StateHasChanged();
+            return;
+        }
 
         if (titles.Count == 0)
         {
@@ -3697,9 +3849,36 @@
 
         AddLog($"Movie-Only: {titles.Count} title(s) found, waiting for selection");
 
-        var titlePicker = new TitlePickerWindow(titles) { Owner = System.Windows.Application.Current.MainWindow };
+        // v4.0.5: in Unattended Mode the title list counts down from 30 s and
+        // then starts the longest title by itself, unless someone clicks in it.
+        // When it isn't clear which title is the movie, there's no countdown:
+        // it waits for you (with a notification) instead of guessing.
+        int countdownSeconds = 0;
+        if (config.UnattendedAutoStart)
+        {
+            if (TitlePickerWindow.IsMainTitleClear(titles, out var unclearWhy))
+            {
+                countdownSeconds = 30;
+                if (unclearWhy.Length > 0) AddLog($"Movie-Only: {unclearWhy}");
+                AddLog($"Movie-Only: Unattended will start the longest title in {countdownSeconds} s unless you pick another");
+            }
+            else
+            {
+                AddLog($"[WARNING] Movie-Only: Unattended is waiting for you to pick the title: {unclearWhy}");
+                if (config.ToastNotifications)
+                {
+                    var shortWhy = unclearWhy.Split(':')[0];   // without the list of titles
+                    NotificationService.Show("ArchivSector-OD — Drive " + DriveLetter + " needs you",
+                        $"Which title is the movie? {char.ToUpper(shortWhy[0])}{shortWhy[1..]}. Pick it in the title list.");
+                }
+            }
+        }
+
+        var titlePicker = new TitlePickerWindow(titles, countdownSeconds) { Owner = System.Windows.Application.Current.MainWindow };
         titlePicker.Show();
         var picked = await titlePicker.ResultTask;
+        if (titlePicker.PickedByCountdown)
+            AddLog("Movie-Only: no one picked a title, so Unattended started the longest one by itself");
 
         if (picked is null || picked.Count == 0)
         {

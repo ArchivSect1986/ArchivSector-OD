@@ -429,7 +429,7 @@
 
                     <!-- v4.0.5: what Unattended Mode does on its own -->
                     <TextBlock Style="{StaticResource Label}" Text="🤖 Unattended Mode: tracks to keep" Margin="0,26,0,0"/>
-                    <TextBlock Style="{StaticResource Help}" Text="With Unattended on, a Movie-Only rip picks the audio and subtitle tracks by itself instead of waiting at the track picker. With Unattended off, the track picker asks as always."/>
+                    <TextBlock Style="{StaticResource Help}" Text="With Unattended MKV on (the pill at the top of the window), or a Movie-Only rip while Unattended is on, the audio and subtitle tracks are picked by themselves instead of waiting at the track picker. With both off, the track picker asks as always."/>
                     <TextBlock Text="One language, like its Quick pick button:" Foreground="{DynamicResource TextSec}" Margin="0,6,0,4"/>
                     <WrapPanel x:Name="UnattendedLangPanel"/>
                     <TextBlock Style="{StaticResource CheckHelp}" Text="Its HD audio and a DTS or Dolby Digital track, skipping commentary. A disc with no tracks in that language keeps them all." Margin="0,2,0,8"/>
