@@ -1954,7 +1954,52 @@
     private void AutoEjectIfEnabled(AppConfig config, string driveLetter)
     {
         if (!config.AutoEject || holdEject) return;
-        _ = Task.Run(() => TrayControlService.Eject(driveLetter));
+        _ = AutoEjectAsync(driveLetter);
+    }
+
+    // v4.0.5: the eject after a rip used to be sent and forgotten, so when the
+    // drive refused (another program had it open, or had locked the tray)
+    // nothing said so. Now it checks the tray opened, tries once more after
+    // a few seconds, and says so in the log and on the bay if it still won't.
+    private async Task AutoEjectAsync(string driveLetter)
+    {
+        string detail = "";
+        for (int attempt = 1; attempt <= 2 && !bayDisposed; attempt++)
+        {
+            try
+            {
+                var r = await Task.Run(() => TrayControlService.Eject(driveLetter));
+                detail = r.Detail;
+            }
+            catch (Exception ex) { detail = ex.Message; }
+
+            await Task.Delay(4000);
+            ArchivSector_OD.Burning.BurnEngine.TrayState tray;
+            try { tray = await Task.Run(() => ArchivSector_OD.Burning.BurnEngine.QueryTray(driveLetter)); }
+            catch { tray = ArchivSector_OD.Burning.BurnEngine.TrayState.Unknown; }
+            bool ejected = tray == ArchivSector_OD.Burning.BurnEngine.TrayState.Open
+                || (tray == ArchivSector_OD.Burning.BurnEngine.TrayState.Unknown && !MediaPresent);
+            if (ejected)
+            {
+                await InvokeAsync(() =>
+                {
+                    trayIsOpen = tray == ArchivSector_OD.Burning.BurnEngine.TrayState.Open || trayIsOpen;
+                    AddLog("Ejected the disc" + (attempt > 1 ? " (second try)" : "") + (detail.Length > 0 ? $" ({detail})" : ""));
+                    StateHasChanged();
+                });
+                return;
+            }
+            if (attempt == 1)
+                await InvokeAsync(() => AddLog("[WARNING] The disc didn't eject" + (detail.Length > 0 ? $" ({detail})" : "") + ", trying again in a few seconds"));
+            await Task.Delay(3000);
+        }
+        if (bayDisposed) return;
+        await InvokeAsync(() =>
+        {
+            trayMessage = "⚠ Couldn't eject the disc: eject it yourself";
+            AddLog("[WARNING] Couldn't eject the disc after the rip: another program may be using the drive (MakeMKV's own window, another copy of ArchivSector-OD, File Explorer) or have locked its tray. Eject it yourself.");
+            StateHasChanged();
+        });
     }
 
     private static void NotifyIfEnabled(AppConfig config, bool success, string operation, string? detail)
