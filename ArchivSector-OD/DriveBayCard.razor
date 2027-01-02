@@ -902,6 +902,7 @@
     private bool autoStartStop;       // Eject or "Don't start" clicked while waiting
     private bool autoStopped;         // ...and so this disc is left alone
     private string autoStartWhat = "Unattended";
+    private bool holdEject;           // v4.0.5: Unattended Both: no eject after its Full Backup
 
     private void StopAutoStart() => autoStartStop = true;
     private int autoTries;
@@ -1473,7 +1474,7 @@
         // MakeMKV could find it not ready and stop with "Backup failed".
         // A countdown on the bay while it waits; Eject or "Don't start" stops it.
         if (autoStartIn > 0) return;   // already counting down for this disc
-        autoStartWhat = !unattended ? "Batch Queue" : config.UnattendedMakes == "mkv" ? "Unattended MKV" : "Unattended";
+        autoStartWhat = !unattended ? "Batch Queue" : config.UnattendedMakes switch { "mkv" => "Unattended MKV", "both" => "Unattended Both", _ => "Unattended" };
         AddLog($"Disc found: {autoStartWhat} starts in 10 s, once the drive has finished reading it");
         autoStartStop = false;
         for (autoStartIn = 10; autoStartIn > 0 && !autoStartStop; autoStartIn--)
@@ -1539,18 +1540,26 @@
         string choice = UnattendedMode(config, kind, Category == DiscCategory.Game);
         if (unattended && choice == "mkv")
             AddLog("Unattended MKV: making a Movie-Only MKV of the main movie");
+        if (unattended && choice == "both")
+            AddLog("Unattended Both: making a Full Backup, then a Movie-Only MKV of the main movie");
 
         Func<Task> work = Category switch
         {
             DiscCategory.BluRay => unattended
-                ? (choice == "mkv"
-                    ? (Func<Task>)(() => { dialogKind = "bd"; return PickMovieOnly(); })
-                    : (Func<Task>)(() => { dialogKind = "bd"; return RunFullBackup(); }))
+                ? (choice switch
+                {
+                    "mkv" => (Func<Task>)(() => { dialogKind = "bd"; return PickMovieOnly(); }),
+                    "both" => (Func<Task>)(() => RunBoth("bd")),
+                    _ => (Func<Task>)(() => { dialogKind = "bd"; return RunFullBackup(); }),
+                })
                 : (Func<Task>)(() => { OpenModeDialog("bd"); return Task.CompletedTask; }),
             DiscCategory.Dvd => unattended
-                ? (choice == "mkv"
-                    ? (Func<Task>)(() => { dialogKind = "dvd"; return PickMovieOnly(); })
-                    : (Func<Task>)(() => RunRedumperDump("DVD_RawISO", "DVD Raw Sector ISO", "DVD_Movies")))
+                ? (choice switch
+                {
+                    "mkv" => (Func<Task>)(() => { dialogKind = "dvd"; return PickMovieOnly(); }),
+                    "both" => (Func<Task>)(() => RunBoth("dvd")),
+                    _ => (Func<Task>)(() => RunRedumperDump("DVD_RawISO", "DVD Raw Sector ISO", "DVD_Movies")),
+                })
                 : (Func<Task>)(() => { OpenModeDialog("dvd"); return Task.CompletedTask; }),
             DiscCategory.Game => () => RunRedumperDump("Game", "Game Disc", "Games"),
             _ => () => Task.CompletedTask,
@@ -1589,9 +1598,45 @@
 
     // v4.0.5: what Unattended makes of this disc: "mkv" with Unattended MKV
     // on, otherwise "full" (a Blu-ray's Full Backup; "raw" for a DVD, its raw
-    // sector ISO, as Unattended has always made). Games: "full".
+    // sector ISO, as Unattended has always made), or "both" with Unattended
+    // Both on (that, then the MKV). Games: "full".
     private static string UnattendedMode(AppConfig config, string kind, bool game = false) =>
-        game ? "full" : config.UnattendedMakes == "mkv" ? "mkv" : kind == "bd" ? "full" : "raw";
+        game ? "full"
+        : config.UnattendedMakes is "mkv" or "both" ? config.UnattendedMakes
+        : kind == "bd" ? "full" : "raw";
+
+    // v4.0.5: Unattended Both: the Full Backup (a DVD's raw sector ISO), then,
+    // if that finished, a Movie-Only MKV of the main movie from the same disc.
+    // The disc stays in between and is ejected after the MKV.
+    private async Task RunBoth(string kind)
+    {
+        bool ok;
+        holdEject = true;
+        try
+        {
+            if (kind == "bd")
+            {
+                dialogKind = "bd";
+                await RunFullBackup();
+                ok = !wasCancelled && backupResult?.Success == true;
+            }
+            else
+            {
+                await RunRedumperDump("DVD_RawISO", "DVD Raw Sector ISO", "DVD_Movies");
+                ok = !wasCancelled && redumperResult?.Success == true;
+            }
+        }
+        finally { holdEject = false; }
+
+        if (!ok)
+        {
+            AddLog("Unattended Both: the Full Backup didn't finish, so no MKV is made");
+            return;
+        }
+        AddLog("Unattended Both: Full Backup done, now the Movie-Only MKV");
+        dialogKind = kind;
+        await PickMovieOnly();
+    }
 
     // v4.0.5: the bay's Blu-ray / DVD button. The Full Backup / Movie-Only
     // dialog only comes up with Unattended off; with Unattended on, it goes
@@ -1605,9 +1650,18 @@
         if (!config.UnattendedAutoStart) return Task.CompletedTask;
 
         string mode = UnattendedMode(config, kind);
-        AddLog(mode == "mkv"
-            ? "Unattended MKV is on: making a Movie-Only MKV (turn it off to choose)"
-            : $"Unattended is on: making a {(mode == "raw" ? "raw sector ISO" : "Full Backup")} (turn it off to choose)");
+        AddLog(mode switch
+        {
+            "mkv" => "Unattended MKV is on: making a Movie-Only MKV (turn it off to choose)",
+            "both" => "Unattended Both is on: making a Full Backup, then a Movie-Only MKV (turn it off to choose)",
+            "raw" => "Unattended is on: making a raw sector ISO (turn it off to choose)",
+            _ => "Unattended is on: making a Full Backup (turn it off to choose)",
+        });
+        if (mode == "both")
+        {
+            showModeDialog = false;
+            return StartGated(() => RunBoth(kind));
+        }
         return mode switch
         {
             "mkv" => ManualMovieOnly(),
@@ -1877,9 +1931,11 @@
         catch { return false; }
     }
 
-    private static void AutoEjectIfEnabled(AppConfig config, string driveLetter)
+    // v4.0.5: not static any more, so Unattended Both can hold the eject
+    // between its Full Backup and its MKV.
+    private void AutoEjectIfEnabled(AppConfig config, string driveLetter)
     {
-        if (!config.AutoEject) return;
+        if (!config.AutoEject || holdEject) return;
         _ = Task.Run(() => TrayControlService.Eject(driveLetter));
     }
 
@@ -2691,7 +2747,7 @@
             try { System.Media.SystemSounds.Asterisk.Play(); }
             catch { /* no sound device -- not worth surfacing */ }
         }
-        if (config.BatchQueueMode)
+        if (config.BatchQueueMode && !holdEject)   // v4.0.5: Both counts its disc once, after the MKV
         {
             batchQueueCount++;
             AddLog($"Batch Queue: {batchQueueCount} disc(s) completed this session on drive {DriveLetter}:.");

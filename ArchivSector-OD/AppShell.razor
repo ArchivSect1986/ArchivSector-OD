@@ -68,6 +68,10 @@
                         title="Starts a rip by itself when a disc goes in and makes a Movie-Only MKV of the main movie: the title starts after a 30-second countdown, and the tracks come from Settings → Batch &amp; drives → Tracks to keep. Games still make a Full Backup.">
                     <span class="dot"></span>Unattended MKV @(UnattendedMkvOn ? "on" : "off")
                 </button>
+                <button class="unattended-pill @(UnattendedBothOn ? "on" : "")" @onclick="ToggleUnattendedBoth"
+                        title="Starts a rip by itself when a disc goes in and makes both: the Full Backup first, then a Movie-Only MKV of the main movie from the same disc (the disc is ejected after the MKV). Games still make just a Full Backup.">
+                    <span class="dot"></span>Unattended Both @(UnattendedBothOn ? "on" : "off")
+                </button>
                 <button class="unattended-pill @(config.DriveBayStyle != "classic" ? "on" : "")" @onclick="CycleDriveBayLayout"
                         title="Beta: the drive-bay layout. Click to cycle: Classic, Faceplate (2/3 columns), Card (2/3 columns).">
                     <span class="dot"></span>@(config.DriveBayStyle == "classic" ? "Layout: Classic" : (config.DriveBayStyle == "faceplate" ? "Faceplate " : "Card ") + config.DriveBayCols + "-col")
@@ -462,14 +466,17 @@
 
     // Reload before saving, so changes the drive bays saved in the
     // meantime (bay labels, OmniDrive confirmations) aren't overwritten.
-    // v4.0.5: two pills, "Unattended" (Full Backup) and "Unattended MKV".
-    // Turning one on turns the other off; with neither on, nothing starts by
+    // v4.0.5: three pills, "Unattended" (Full Backup), "Unattended MKV" and
+    // "Unattended Both" (the Full Backup, then the MKV). Turning one on
+    // turns the others off; with neither on, nothing starts by
     // itself and the bay buttons ask Full Backup or Movie-Only as always.
-    private bool UnattendedFullOn => config.UnattendedAutoStart && config.UnattendedMakes != "mkv";
+    private bool UnattendedFullOn => config.UnattendedAutoStart && config.UnattendedMakes is not ("mkv" or "both");
     private bool UnattendedMkvOn => config.UnattendedAutoStart && config.UnattendedMakes == "mkv";
+    private bool UnattendedBothOn => config.UnattendedAutoStart && config.UnattendedMakes == "both";   // v4.0.5: Full Backup, then the MKV
 
     private void ToggleUnattendedMode() => SetUnattended(UnattendedFullOn ? null : "full");
     private void ToggleUnattendedMkv() => SetUnattended(UnattendedMkvOn ? null : "mkv");
+    private void ToggleUnattendedBoth() => SetUnattended(UnattendedBothOn ? null : "both");
 
     // null = both off.
     private void SetUnattended(string? makes)

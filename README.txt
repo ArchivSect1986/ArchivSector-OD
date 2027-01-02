@@ -408,12 +408,12 @@ The full list of changes, beta by beta, is in CHANGELOG.md on GitHub.
 
 🔁 Unattended Mode & Batch Queue Mode
 • Unattended Mode (toggle in the top bar): auto-starts ripping the
-  moment a disc is detected (after 10 seconds, so the drive has finished
-  reading it). Blu-rays go Full Backup and DVDs go Raw Sector ISO — no
-  prompts. Each disc goes into its size
-  folder and is named after the disc title. If that
-  name already exists, the new rip is saved as "Title (2)", "(3)", etc.
-  instead of overwriting. Low-disk-space and MakeMKV-license warnings
+  moment a disc is detected (after a 10-second countdown on the bay, so
+  the drive has finished reading it; ✖ Don't start or Eject stops it).
+  Blu-rays go Full Backup and DVDs go Raw Sector ISO — no prompts.
+  Each disc goes into its size folder and is named after the disc
+  title. If that name already exists, the new rip is saved as
+  "Title (2)", "(3)", etc. instead of overwriting. Low-disk-space and MakeMKV-license warnings
   are logged instead of stopping to ask. A disc is only started once:
   one you cancel is left alone until the next disc goes in.
 • Unattended MKV (the toggle next to it): the same, but every movie
@@ -425,8 +425,12 @@ The full list of changes, beta by beta, is in CHANGELOG.md on GitHub.
   from Settings → Batch & drives → "Tracks to keep": one language (its
   HD audio, a DTS or Dolby Digital track, and optionally its subtitles
   plus the forced ones), or all tracks. Games still go Full Backup.
-• Only one of the two is on at a time. With either on, a drive bay's
-  Blu-ray / DVD button goes straight to what it makes; with both off,
+• Unattended Both (the third toggle): the Full Backup first, then a
+  Movie-Only MKV of the main movie from the same disc, as above. The
+  disc stays in between and is ejected after the MKV. If the Full
+  Backup doesn't finish, no MKV is made.
+• Only one of the three is on at a time. With any on, a drive bay's
+  Blu-ray / DVD button goes straight to what it makes; with all off,
   it asks Full Backup or Movie-Only as always.
 • Batch Queue Mode: keeps auto-starting every disc you swap in, with a
   running per-drive "BATCH QUEUE: N DONE" counter and auto-eject between
