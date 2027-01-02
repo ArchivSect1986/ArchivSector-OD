@@ -117,6 +117,11 @@ namespace ArchivSector_OD
         // a time; with neither on (UnattendedAutoStart false), nothing starts
         // by itself and the bay's buttons ask as always.
         public string UnattendedMakes { get; set; } = "full";
+
+        // v4.0.5: make the SRT subtitles by itself right after an Unattended
+        // Movie-Only MKV (Settings -> Batch & drives), as if 📝 Make SRT had
+        // been clicked. Off by default.
+        public bool UnattendedMakeSrt { get; set; } = false;
         public string DriveBayStyle { get; set; } = "classic";   // beta 6: drive-bay layout: "classic", "faceplate", or "card"
         public int DriveBayCols { get; set; } = 2;               // columns for the faceplate/card styles (2 or 3)
 

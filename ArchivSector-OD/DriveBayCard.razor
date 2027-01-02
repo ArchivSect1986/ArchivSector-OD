@@ -902,6 +902,7 @@
     private bool autoStartStop;       // Eject or "Don't start" clicked while waiting
     private bool autoStopped;         // ...and so this disc is left alone
     private string autoStartWhat = "Unattended";
+    private bool waitingForSrt;       // v4.0.5: a disc went in while the last one's SRTs were being made
     private bool holdEject;           // v4.0.5: Unattended Both: no eject after its Full Backup
 
     private void StopAutoStart() => autoStartStop = true;
@@ -1458,6 +1459,23 @@
 
     private async Task TryAutoStart()
     {
+        // v4.0.5: the last disc's SRT subtitles are still being made (the disc
+        // was ejected before them): start this one as soon as they're done,
+        // instead of not at all.
+        if (isRunning && runningKind == "srt" && !waitingForSrt)
+        {
+            var cfg = ConfigService.Load();
+            if (!cfg.UnattendedAutoStart && !cfg.BatchQueueMode) return;
+            waitingForSrt = true;
+            AddLog("Disc found: it starts once the last disc's SRT subtitles are done");
+            StateHasChanged();
+            try
+            {
+                while (RipBusy && MediaPresent && !bayDisposed) await Task.Delay(2000);
+            }
+            finally { waitingForSrt = false; }
+            if (!MediaPresent || bayDisposed) return;
+        }
         if (isRunning || showModeDialog || healthRunning || burnRunning || burnedDiscInDrive || RipBusy) return;
         // Something else is using the drive (the Burn tab's burn queue, a burn,
         // or a health check after burning): never auto-rip the fresh disc.
@@ -2587,8 +2605,12 @@
         }
         else
         {
+            // v4.0.5: the Tesseract tip only when OCR could be what went wrong,
+            // not for an MKV whose subtitles are already SRT.
+            bool alreadySrt = problems.Count > 0 && problems.All(pr => pr.Contains("already been made into SRT"));
             srtMessage = "⚠ No .srt was made: " + (problems.Count > 0 ? problems[0] : "nothing to convert") +
-                         ". If Subtitle Edit has never done OCR on this PC, open it once, OCR any subtitle with Tesseract, then try again.";
+                         (alreadySrt ? ". There's nothing left to convert."
+                          : ". If Subtitle Edit has never done OCR on this PC, open it once, OCR any subtitle with Tesseract, then try again.");
             srtColour = "var(--amber)";
         }
         AddLog("SRT: " + srtMessage);
@@ -4142,6 +4164,20 @@
 
         lastAction = PickMovieOnly;
         StateHasChanged();
+
+        // v4.0.5: with Unattended on and "Make SRT subtitles by itself" ticked
+        // (Settings -> Batch & drives), the SRTs are made right after the MKV,
+        // the same as clicking 📝 Make SRT (the disc has already been ejected).
+        if (config.UnattendedAutoStart && config.UnattendedMakeSrt && !wasCancelled && okCount > 0)
+        {
+            if (jobs.All(j => j.ScannedSub.Count > 0 && j.Subs.Count == 0))
+                AddLog("SRT: not made by itself, because no subtitle tracks were kept");
+            else
+            {
+                AddLog("SRT: Unattended is making the SRT subtitles by itself");
+                await MakeSrtSubtitles();
+            }
+        }
     }
 
     // Beta 6: the distinct release years among results whose title matches the

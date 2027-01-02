@@ -425,6 +425,10 @@ The full list of changes, beta by beta, is in CHANGELOG.md on GitHub.
   from Settings → Batch & drives → "Tracks to keep": one language (its
   HD audio, a DTS or Dolby Digital track, and optionally its subtitles
   plus the forced ones), or all tracks. Games still go Full Backup.
+• SRT by itself: with "Make SRT subtitles by itself" ticked (Settings
+  → Batch & drives), an Unattended MKV gets its SRT subtitles right
+  after it's made, as if 📝 Make SRT was clicked. The next disc can go
+  in meanwhile and starts when the SRTs are done.
 • Unattended Both (the third toggle): the Full Backup first, then a
   Movie-Only MKV of the main movie from the same disc, as above. The
   disc stays in between and is ejected after the MKV. If the Full

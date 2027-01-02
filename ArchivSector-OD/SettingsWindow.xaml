@@ -435,6 +435,10 @@
                     <TextBlock Style="{StaticResource CheckHelp}" Text="Its HD audio and a DTS or Dolby Digital track, skipping commentary. A disc with no tracks in that language keeps them all." Margin="0,2,0,8"/>
                     <CheckBox x:Name="UnattendedSubsCheck" Content="Keep its subtitles (one full track and its forced one)"/>
                     <RadioButton x:Name="UnattendedAllRadio" GroupName="UnattendedTracks" Content="Or keep all tracks" Margin="0,12,0,0"/>
+
+                    <!-- v4.0.5 -->
+                    <CheckBox x:Name="UnattendedSrtCheck" Content="Make SRT subtitles by itself" Margin="0,18,0,0"/>
+                    <TextBlock Style="{StaticResource CheckHelp}" Text="With Unattended MKV or Unattended Both on, the MKV's picture subtitles are turned into SRT with Subtitle Edit right after it's made, the same as clicking 📝 Make SRT (and kept the way its options are set). The next disc can go in meanwhile: it starts when the SRTs are done."/>
                 </StackPanel>
 
                 <!-- ✅ Redump checks -->

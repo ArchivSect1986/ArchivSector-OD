@@ -87,6 +87,7 @@ namespace ArchivSector_OD
             }
             UnattendedAllRadio.IsChecked = allTracks;
             UnattendedSubsCheck.IsChecked = config.UnattendedKeepSubtitles;
+            UnattendedSrtCheck.IsChecked = config.UnattendedMakeSrt;
 
             RefreshDatList();
             RefreshStatuses();
@@ -330,7 +331,7 @@ namespace ArchivSector_OD
             UnattendedAllRadio.Checked += (_, _) => Changed();
             foreach (var radio in langRadios)
                 radio.Checked += (_, _) => Changed();
-            foreach (var check in new[] { AutoCategorizeCheck, AutoEjectCheck, ToastCheck, SoundCheck, StartupUpdateCheck, LiveLogCheck, DeleteIsoCheck, SeasonalCheck, AutoFetchArtCheck, BatchQueueCheck, MultiDriveSyncCheck, UnattendedSubsCheck })
+            foreach (var check in new[] { AutoCategorizeCheck, AutoEjectCheck, ToastCheck, SoundCheck, StartupUpdateCheck, LiveLogCheck, DeleteIsoCheck, SeasonalCheck, AutoFetchArtCheck, BatchQueueCheck, MultiDriveSyncCheck, UnattendedSubsCheck, UnattendedSrtCheck })
             {
                 check.Checked += (_, _) => Changed();
                 check.Unchecked += (_, _) => Changed();
@@ -587,6 +588,7 @@ namespace ArchivSector_OD
             c.UnattendedTracks = chosenLang is null ? "all" : "language";
             if (chosenLang is not null) c.UnattendedTrackLanguage = (string)chosenLang.Tag;
             c.UnattendedKeepSubtitles = UnattendedSubsCheck.IsChecked ?? true;
+            c.UnattendedMakeSrt = UnattendedSrtCheck.IsChecked ?? false;
         }
 
         // Windows' "Copy as path" wraps paths in quotes ("C:\...\tool.exe"),
