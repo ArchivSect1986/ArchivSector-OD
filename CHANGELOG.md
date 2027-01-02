@@ -4,9 +4,9 @@ All notable changes to **ArchivSector-OD** will be documented in this file. This
 
 ---
 
-## v4.0.5 - in progress (planned for 2027-01-08)
+## v4.0.5 - 2027-01-08
 
-Small fixes and polish for v4.0.
+Unattended Mode that can do the whole job by itself (Unattended MKV, Unattended Both, the title and tracks picked for you, SRT subtitles), disc badges, a 4K_Movies folder, and fixes and polish for v4.0.
 
 ### 🔧 Changed
 * **A new app icon:** a blue disc with the A of ArchivSector-OD and one sector lit up, drawn sharp at every size Windows uses (from 16 to 256 pixels) with real transparency. The old one had a grey checkerboard printed into it, which showed as a grey box on the taskbar and desktop, and text too small to read.

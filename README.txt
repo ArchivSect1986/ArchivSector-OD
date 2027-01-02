@@ -1,11 +1,12 @@
-﻿🌟 ArchivSector-OD v4.0 | Optical Disc Ripping, Burning & Archival Control Center 🌟
+﻿🌟 ArchivSector-OD v4.0.5 | Optical Disc Ripping, Burning & Archival Control Center 🌟
 
 Hey everyone! 👋
 
-Welcome to **ArchivSector-OD v4.0**! 🎄 It's the biggest update yet: the
-app now burns discs too, with its own disc writer, so backing up a disc,
-burning it and checking it all happen in one free program, with no ads
-and no paid version. Thanks to everyone who tried the six betas.
+Welcome to **ArchivSector-OD v4.0.5**! It builds on v4.0, the biggest
+update yet, which made the app burn discs too, with its own disc
+writer, so backing up a disc, burning it and checking it all happen in
+one free program, with no ads and no paid version. This update lets
+Unattended Mode do the whole job by itself (see NEW IN V4.0.5 below).
 
 Version 2.0 was a complete rewrite: the
 app is now a native Windows program built in C# (.NET 10), replacing the old
@@ -27,16 +28,49 @@ handful of improvements on top.
    mkvmerge, Redumper, and optionally ImgBurn and Subtitle Edit), then
    insert a disc.
 
-Coming from v3.x? The app offers v4.0 by itself when it starts (or use
-Check for Updates in Settings): say yes and it downloads, installs and
-restarts. Your settings, history, and cached artwork are kept -- they're
+Coming from v4.0 or v3.x? The app offers v4.0.5 by itself when it
+starts (or use Check for Updates in Settings): say yes and it
+downloads, installs and restarts. Your settings, history, and cached artwork are kept -- they're
 stored separately in your AppData folder.
 
-Coming from a v4.0 beta? The beta offers v4.0 by itself too, or replace
-that folder with this one.
+Coming from a v4.0 beta? The beta offers v4.0.5 by itself too, or
+replace that folder with this one.
 
 📅 New builds come out on the 1st and 3rd Friday of each month (the
 following Friday when that's a holiday).
+
+========================================================================
+🆕 NEW IN V4.0.5 — UNATTENDED DOES THE WHOLE JOB
+========================================================================
+
+🤖 Unattended Mode
+• Three switches at the top: Unattended (a Full Backup, as always),
+  Unattended MKV (an MKV of the main movie) and Unattended Both (the
+  Full Backup, then the MKV). Only one is on at a time.
+• For an MKV, the title list starts the main movie by itself after a
+  30-second countdown, and waits for you when it can't tell which
+  title is the movie. The audio and subtitles are picked for you from
+  Settings → Batch & drives → "Tracks to keep".
+• Optional: "Make SRT subtitles by itself" right after the MKV.
+• A 10-second countdown on the bay before a disc starts (✖ Don't
+  start or Eject stops it), and a cancelled disc isn't started again.
+
+🏷 Drive bays
+• Disc badges: 4K / HD / DVD, HDR10 / HDR10+ / Dolby Vision, and the
+  console for a game disc.
+• 4K discs go into their own 4K_Movies folder.
+• 🌐 Quick pick buttons in the track picker: one click keeps a
+  language's HD audio, a DTS or Dolby Digital track and its subtitles.
+
+✨ And more
+• A new blue app icon, title bars in the theme's colours, windows that
+  open where you left them, progress on the taskbar button, keyboard
+  shortcuts (Ctrl+S Settings, Ctrl+H History, F5 re-read drives...),
+  notifications under the app's own name, and release notes shown
+  before and after an update.
+• Fixes: MakeMKV's real error in the log, one rip per drive at a time,
+  big 4K MKVs trimmed using another drive when there isn't room, full
+  movie descriptions, and more (see CHANGELOG.md).
 
 ========================================================================
 🔥 NEW IN V4.0 (since v3.4) — OUR OWN DISC WRITER, A BURN TAB, MUSIC CDs
